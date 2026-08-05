@@ -1,0 +1,51 @@
+using ActionOrange.Application.Commands;
+using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Domain.Exceptions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ActionOrange.Api.Adapters.Controllers;
+
+[ApiController]
+[Route("api/organizacoes")]
+public class OrganizacoesController(IOrganizacaoService organizacaoService) : ControllerBase
+{
+    [HttpGet]
+    [Authorize(Roles = "AdminGeral")]
+    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+        => Ok(await organizacaoService.ListAsync(cancellationToken));
+
+    [HttpGet("atual")]
+    [Authorize(Roles = "Administrador,Gestor,Colaborador")]
+    public async Task<IActionResult> GetAtual(CancellationToken cancellationToken)
+        => Ok(await organizacaoService.GetAtualAsync(cancellationToken));
+
+    [HttpPost]
+    [AllowAnonymous]
+    public async Task<IActionResult> Create([FromBody] CriarOrganizacaoCommand comando, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var dto = await organizacaoService.CreateAsync(comando, cancellationToken);
+            return CreatedAtAction(nameof(GetAll), new { id = dto.Id }, dto);
+        }
+        catch (DomainException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Roles = "AdminGeral,Administrador")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] AtualizarOrganizacaoCommand comando, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await organizacaoService.UpdateAsync(id, comando, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+}

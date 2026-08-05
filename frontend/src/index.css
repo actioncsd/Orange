@@ -1,0 +1,69 @@
+/*
+ * Tema: sobrescreve variáveis do Bootstrap (--bs-*) para a marca Action Orange.
+ * O restante do visual (cards, tabelas, botões, formulários, grid) vem do Bootstrap;
+ * este arquivo foca apenas em cor/tema e nos poucos elementos que o Bootstrap não cobre
+ * (sidebar, topbar, tela de login).
+ */
+
+:root,
+[data-bs-theme='light'] {
+  --bs-primary: #4262ff;
+  --bs-primary-rgb: 66, 98, 255;
+  --bs-body-bg: #f4f6fa;
+  --bs-body-color: #1c1f2b;
+  --bs-border-radius: 0.6rem;
+  --bs-border-radius-sm: 0.45rem;
+  --bs-border-radius-lg: 0.85rem;
+
+  --ao-sidebar-bg: #1c2033;
+  --ao-sidebar-text: #c7cbe0;
+  --ao-sidebar-hover: #262b45;
+}
+
+[data-bs-theme='dark'] {
+  --bs-primary: #6b84ff;
+  --bs-primary-rgb: 107, 132, 255;
+  --bs-body-bg: #12141c;
+  --bs-body-color: #e7e9f2;
+  --bs-border-color: #2b2f3d;
+
+  --ao-sidebar-bg: #0f111a;
+  --ao-sidebar-text: #9096ab;
+  --ao-sidebar-hover: #1c2030;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--bs-primary) 85%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--bs-primary) 85%, black);
+}
+
+a {
+  color: var(--bs-primary);
+}
+
+.form-select,
+.form-control {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+
+.form-select option {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bs-border-color);
+  border-radius: 8px;
+}
