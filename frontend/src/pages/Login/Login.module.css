@@ -1,0 +1,10 @@
+.container {
+  min-height: 100svh;
+  background: linear-gradient(160deg, var(--ao-sidebar-bg) 0%, var(--bs-body-bg) 55%);
+}
+
+.logoMark {
+  width: 48px;
+  height: 48px;
+  font-size: 1.1rem;
+}

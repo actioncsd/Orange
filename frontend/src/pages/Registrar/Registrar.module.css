@@ -1,0 +1,4 @@
+.container {
+  min-height: 100svh;
+  background: var(--bs-body-bg);
+}
