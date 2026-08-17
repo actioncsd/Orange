@@ -16,7 +16,6 @@ import { Spinner } from '../../shared/components/Spinner/Spinner';
 export function Apontamentos() {
   const { usuario } = useAuth();
   const { mostrarSucesso, mostrarErro } = useToast();
-  // Gestor e Colaborador formam o universo "Parceiro": só apontam/consultam em nome próprio.
   const ehParceiro = usuario?.perfil === 'Gestor' || usuario?.perfil === 'Colaborador';
   const parceiroFixo = ehParceiro ? (usuario?.parceiroId ?? undefined) : undefined;
 
@@ -35,8 +34,6 @@ export function Apontamentos() {
     }
   }, [ehParceiro]);
 
-  // Só mostra projetos aos quais o parceiro escolhido tem vínculo ativo — evita que o usuário
-  // tente apontar horas numa combinação inválida e só descubra o erro depois do submit.
   const carregarProjetosVinculados = useCallback((parceiroId: string) => {
     if (!parceiroId) {
       setProjetosVinculados([]);

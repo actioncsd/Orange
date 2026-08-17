@@ -11,6 +11,5 @@ public interface IOrganizacaoService
 
     Task<IReadOnlyList<OrganizacaoDto>> ListAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Organização do usuário autenticado — nunca de outra, independentemente do perfil.</summary>
     Task<OrganizacaoDto> GetAtualAsync(CancellationToken cancellationToken = default);
 }

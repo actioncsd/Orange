@@ -26,14 +26,9 @@ public class ApontamentoService(
         if (parceiro.EhAdministrativo)
             throw new DomainException("Parceiros com função Administrativo não precisam apontar horas.");
 
-        // Cross-tenant intencional: um Parceiro pode ter vínculo ativo com projetos de organizações
-        // diferentes da sua organização "dona" de cadastro — por isso a busca do projeto ignora
-        // o filtro de tenant, e quem realmente autoriza é o vínculo ativo verificado logo abaixo.
         var projeto = await projetoRepository.GetByIdEntreOrganizacoesAsync(comando.ProjetoId, cancellationToken)
             ?? throw new DomainException($"Projeto com id '{comando.ProjetoId}' não encontrado.");
 
-        // Gestor/Administrador só podem operar dentro da própria organização; Colaborador e AdminGeral
-        // ficam de fora dessa checagem porque a autorização deles vem do vínculo, não do tenant.
         if (tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Administrador)
             tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
 
@@ -54,9 +49,6 @@ public class ApontamentoService(
         if (parceiroId is not null)
             await ObterParceiroNoEscopoAsync(parceiroId.Value, cancellationToken);
 
-        // Sem parceiro definido (visão "todos" do Administrador/AdminGeral), o recorte cai para a
-        // organização do chamador — Gestor/Colaborador sempre chegam aqui com parceiroId já fixado
-        // pelo controller, então nunca ficam presos a esse filtro (podem ter apontado em outra org).
         Guid? organizacaoId = !tenantContext.EhAdminGeral && parceiroId is null ? tenantContext.OrganizacaoId : null;
 
         var apontamentos = await apontamentoRepository.GetByFiltrosAsync(parceiroId, projetoId, dataInicio, dataFim, organizacaoId, cancellationToken);
@@ -80,11 +72,6 @@ public class ApontamentoService(
         return new ResumoHorasDiaDto(horasTotais, horasContratadas, completo, mensagem);
     }
 
-    /// <summary>
-    /// Busca o Parceiro pelo repositório tenant-filtrado — para Gestor/Administrador isso já garante
-    /// que o parceiro pertence à própria organização (o filtro global devolve null caso contrário).
-    /// AdminGeral e Colaborador (identidade validada no controller) não têm essa restrição adicional.
-    /// </summary>
     private async Task<Parceiro> ObterParceiroNoEscopoAsync(Guid parceiroId, CancellationToken cancellationToken)
         => await parceiroRepository.GetByIdAsync(parceiroId, cancellationToken)
             ?? throw new DomainException($"Parceiro com id '{parceiroId}' não encontrado.");

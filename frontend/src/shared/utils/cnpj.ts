@@ -8,7 +8,6 @@ function apenasCaracteresValidos(value: string): string {
     .replace(/[^A-Z0-9]/g, '');
 }
 
-/** Aplica a máscara mesmo com letras (novo CNPJ alfanumérico da Receita Federal). */
 export function maskCnpj(value: string): string {
   const chars = apenasCaracteresValidos(value).slice(0, 14);
 
@@ -29,14 +28,12 @@ function calcularDv(valores: number[], pesos: number[]): number {
   return resto < 2 ? 0 : 11 - resto;
 }
 
-/** Valida CNPJ numérico tradicional e o novo formato alfanumérico (12 alfanuméricos + 2 dígitos verificadores). */
 export function isValidCnpj(value: string): boolean {
   const chars = apenasCaracteresValidos(value);
 
   if (chars.length !== 14) return false;
   if (!/^[A-Z0-9]{12}[0-9]{2}$/.test(chars)) return false;
 
-  // Sequências repetidas satisfazem o cálculo dos dígitos verificadores — barra explicitamente.
   if (chars.split('').every((c) => c === chars[0])) return false;
 
   const valores = chars.split('').map(valorCaractere);

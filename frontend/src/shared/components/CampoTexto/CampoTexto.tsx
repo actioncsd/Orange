@@ -4,7 +4,6 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 interface CampoTextoProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   label: string;
   erro?: string;
-  /** Conteúdo alternativo ao <input> padrão (select, PasswordInput, etc.). */
   children?: ReactNode;
 }
 

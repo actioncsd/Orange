@@ -1,6 +1,5 @@
 export const EMAIL_MAX_LENGTH = 254;
 
-// local-parte (1-64 chars) @ um ou mais rótulos de domínio separados por ponto, terminando em um TLD alfabético (>= 2 letras).
 const EMAIL_REGEX = /^(?=.{1,64}@)[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 
 export function isValidEmail(value: string): boolean {

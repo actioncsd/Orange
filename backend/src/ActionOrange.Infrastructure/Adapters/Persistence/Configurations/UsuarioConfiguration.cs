@@ -22,7 +22,6 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
             .HasMaxLength(Email.TamanhoMaximo)
             .IsRequired();
 
-        // Nunca exposto via DTO/API — armazenado apenas como hash (BCrypt) para conformidade com a LGPD.
         builder.Property(x => x.SenhaHash).HasColumnName("senha_hash").HasMaxLength(200).IsRequired();
 
         builder.Property(x => x.Perfil).HasConversion<string>().HasMaxLength(20).IsRequired();

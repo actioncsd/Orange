@@ -43,16 +43,8 @@ public class DashboardService(IDashboardRepository repository, ITenantContext te
         return new DashboardDto(resumo, horasPorProjeto, horasPorDia, horasPorParceiro);
     }
 
-    /// <summary>
-    /// AdminGeral vê todas as organizações; Administrador fica preso ao próprio tenant; Gestor e
-    /// Colaborador (universo "Parceiro") só enxergam o que realizam pessoalmente — inclusive
-    /// apontamentos feitos em projetos de outras organizações, por isso o recorte deles é por
-    /// Parceiro e não por organização.
-    /// </summary>
     private FiltroDashboard MontarFiltroDoPerfil(DateOnly dataInicio, DateOnly dataFim, Guid? projetoId, Guid? parceiroId) => tenantContext.Perfil switch
     {
-        // Gestor/Colaborador nunca podem sobrescrever o próprio recorte por outro parceiro — o
-        // filtro de consultor só é aplicável para quem já enxerga o universo inteiro (Admins).
         PerfilUsuario.AdminGeral => new FiltroDashboard(null, parceiroId, dataInicio, dataFim, projetoId),
         PerfilUsuario.Gestor or PerfilUsuario.Colaborador => new FiltroDashboard(null, tenantContext.ParceiroId, dataInicio, dataFim, projetoId),
         _ => new FiltroDashboard(tenantContext.OrganizacaoId, parceiroId, dataInicio, dataFim, projetoId),

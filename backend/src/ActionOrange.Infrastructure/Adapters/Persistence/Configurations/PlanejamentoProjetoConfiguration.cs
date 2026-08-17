@@ -19,7 +19,6 @@ public class PlanejamentoProjetoConfiguration : IEntityTypeConfiguration<Planeja
         builder.Property(x => x.CustoParceiroProjeto).HasColumnType("numeric(16,2)");
         builder.Property(x => x.Ativo).IsRequired();
 
-        // Um Parceiro só pode ter um vínculo (ativo ou não) por Projeto — evita alocações duplicadas/conflitantes.
         builder.HasIndex(x => new { x.ProjetoId, x.ParceiroId }).IsUnique();
         builder.HasIndex(x => x.OrganizacaoId);
     }

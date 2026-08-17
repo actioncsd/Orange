@@ -17,7 +17,6 @@ public class CnpjTests
     [Fact]
     public void Create_WithValidAlphanumericCharacters_ShouldFormatWithMask()
     {
-        // Novo formato alfanumérico da Receita Federal: base de 12 caracteres + 2 dígitos verificadores.
         var cnpj = Cnpj.Create("A1B2C3D4E5F668");
 
         Assert.Equal("A1.B2C.3D4/E5F6-68", cnpj.Value);
@@ -52,7 +51,6 @@ public class CnpjTests
     [InlineData("99999999999999")]
     public void Create_WithAllCharactersEqual_ShouldThrowDomainException(string value)
     {
-        // Sequências repetidas passam no cálculo dos dígitos verificadores e precisam ser barradas.
         Assert.Throws<DomainException>(() => Cnpj.Create(value));
     }
 }

@@ -67,7 +67,6 @@ public class OrganizacoesControllerTests(CustomWebApplicationFactory factory) : 
     [Fact]
     public async Task GetAll_AsAdministrador_ShouldReturnForbidden()
     {
-        // Listar TODAS as organizações é exclusivo do AdminGeral (cross-tenant).
         var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
         var response = await client.GetAsync("/api/organizacoes");

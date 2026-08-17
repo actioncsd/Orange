@@ -1,10 +1,3 @@
-/*
- * Tema: sobrescreve variáveis do Bootstrap (--bs-*) para a marca Action Orange.
- * O restante do visual (cards, tabelas, botões, formulários, grid) vem do Bootstrap;
- * este arquivo foca apenas em cor/tema e nos poucos elementos que o Bootstrap não cobre
- * (sidebar, topbar, tela de login).
- */
-
 :root,
 [data-bs-theme='light'] {
   --bs-primary: #4262ff;

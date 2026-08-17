@@ -6,7 +6,6 @@ type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | '
   id?: string;
 };
 
-/** Campo de senha com botão para alternar a visibilidade do texto digitado. */
 export function PasswordInput({ className, ...rest }: PasswordInputProps) {
   const [visivel, setVisivel] = useState(false);
   const gerarId = useId();

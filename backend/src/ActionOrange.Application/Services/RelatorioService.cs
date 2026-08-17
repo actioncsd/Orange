@@ -15,8 +15,6 @@ public class RelatorioService(
     public async Task<RelatorioProjetoDto> ObterRelatorioProjetoAsync(
         Guid projetoId, DateOnly dataInicio, DateOnly dataFim, Guid? parceiroId = null, CancellationToken cancellationToken = default)
     {
-        // Cross-tenant intencional (mesma exceção do fluxo de apontamento): o Admin da organização
-        // dona do projeto pode consultar mesmo com consultores de outras organizações no vínculo.
         var projeto = await projetoRepository.GetByIdEntreOrganizacoesAsync(projetoId, cancellationToken)
             ?? throw new DomainException($"Projeto com id '{projetoId}' não encontrado.");
 
@@ -48,8 +46,6 @@ public class RelatorioService(
         var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(parceiroId, cancellationToken)
             ?? throw new DomainException($"Parceiro com id '{parceiroId}' não encontrado.");
 
-        // Gestor/Colaborador só chegam aqui com o próprio parceiroId (forçado no controller).
-        // Administrador só pode consultar parceiros da própria organização; AdminGeral é irrestrito.
         if (!tenantContext.EhAdminGeral)
             tenantContext.GarantirAcessoAOrganizacao(parceiro.OrganizacaoId);
 

@@ -64,14 +64,12 @@ public class ContaService(
 
     public async Task<IReadOnlyList<ContaDto>> SearchAsync(string? busca, bool? ativo, CancellationToken cancellationToken = default)
     {
-        // AdminGeral vê o universo de todas as organizações; os demais ficam presos ao próprio tenant.
         Guid? organizacaoId = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
 
         var contas = await contaRepository.SearchAsync(organizacaoId, busca, ativo, cancellationToken);
         return mapper.Map<IReadOnlyList<ContaDto>>(contas);
     }
 
-    /// <summary>Busca a conta e garante — mesmo sob o Global Query Filter — que ela pertence ao tenant do chamador.</summary>
     private async Task<Conta> ObterContaDoTenantAsync(Guid id, CancellationToken cancellationToken)
     {
         var conta = await contaRepository.GetByIdAsync(id, cancellationToken)

@@ -16,6 +16,5 @@ public static class ClaimsPrincipalExtensions
 
     public static bool EhColaborador(this ClaimsPrincipal user) => user.IsInRole("Colaborador");
 
-    /// <summary>Gestor e Colaborador formam o "universo Parceiro": só enxergam o que realizam pessoalmente.</summary>
     public static bool EhParceiro(this ClaimsPrincipal user) => user.IsInRole("Colaborador") || user.IsInRole("Gestor");
 }

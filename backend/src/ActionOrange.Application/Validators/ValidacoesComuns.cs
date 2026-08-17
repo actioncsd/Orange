@@ -4,10 +4,6 @@ using FluentValidation;
 
 namespace ActionOrange.Application.Validators;
 
-/// <summary>
-/// Regras reaproveitadas entre os validators. Documento/e-mail delegam a validação real aos
-/// Value Objects do domínio, para não existirem duas implementações do mesmo algoritmo.
-/// </summary>
 public static class ValidacoesComuns
 {
     public static IRuleBuilderOptions<T, string> Cnpj<T>(this IRuleBuilder<T, string> regra) =>

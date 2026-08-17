@@ -1,6 +1,5 @@
 namespace ActionOrange.Application.Ports.Outbound;
 
-/// <summary>Uma linha da "view fato" de apontamentos: já traz o custo calculado e as chaves de agregação.</summary>
 public record ApontamentoFato(
     Guid OrganizacaoId,
     Guid ProjetoId,

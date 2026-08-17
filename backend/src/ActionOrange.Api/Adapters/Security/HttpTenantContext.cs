@@ -6,11 +6,6 @@ using Microsoft.AspNetCore.Http;
 
 namespace ActionOrange.Api.Adapters.Security;
 
-/// <summary>
-/// Resolve o tenant a partir do usuário autenticado da requisição HTTP atual.
-/// Fora de um request autenticado (migrations de design-time, endpoints anônimos), retorna
-/// valores "vazios" — nunca lança, e nunca concede acesso por omissão.
-/// </summary>
 public class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : ITenantContext
 {
     private System.Security.Claims.ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;

@@ -58,7 +58,6 @@ public class ParceiroService(
 
     public async Task<IReadOnlyList<ParceiroDto>> SearchAsync(string? busca, bool? ativo, CancellationToken cancellationToken = default)
     {
-        // AdminGeral vê o universo de todas as organizações; os demais ficam presos ao próprio tenant.
         Guid? organizacaoId = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
 
         var parceiros = await parceiroRepository.SearchAsync(organizacaoId, busca, ativo, cancellationToken);

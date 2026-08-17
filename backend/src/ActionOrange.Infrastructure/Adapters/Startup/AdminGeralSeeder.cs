@@ -9,12 +9,6 @@ using Microsoft.Extensions.Logging;
 
 namespace ActionOrange.Infrastructure.Adapters.Startup;
 
-/// <summary>
-/// AdminGeral é um perfil cross-tenant que não pode ser criado pela API pública (nem pela tela de
-/// usuários, nem pelo registro de organização) — mas antes desta seed não existia NENHUM jeito de
-/// criar o primeiro AdminGeral do sistema. Roda uma única vez, de forma idempotente: se já existe
-/// algum usuário AdminGeral, não faz nada.
-/// </summary>
 public static class AdminGeralSeeder
 {
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)

@@ -2,11 +2,6 @@ using ActionOrange.Domain.Exceptions;
 
 namespace ActionOrange.Domain.Entities;
 
-/// <summary>
-/// Além de registrar o planejamento de horas/custo, esta é a tabela que concede acesso:
-/// um Parceiro só pode apontar horas num Projeto se existir aqui um registro com <see cref="Ativo"/> = true.
-/// Isso permite que um Parceiro atue em projetos de organizações diferentes da sua organização "dona" de cadastro.
-/// </summary>
 public class PlanejamentoProjeto
 {
     public Guid Id { get; private set; }

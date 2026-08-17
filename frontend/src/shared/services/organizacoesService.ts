@@ -16,7 +16,6 @@ export interface CreateOrganizacaoInput {
 }
 
 export const organizacoesService = {
-  /** Organização do usuário autenticado. Listar todas é exclusivo do AdminGeral. */
   async obterAtual(): Promise<Organizacao> {
     const { data } = await api.get<Organizacao>('/api/organizacoes/atual');
     return data;

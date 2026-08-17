@@ -1,5 +1,4 @@
 interface SpinnerProps {
-  /** Ocupa a área toda com altura mínima — usado enquanto a tela carrega pela primeira vez. */
   bloco?: boolean;
   rotulo?: string;
 }

@@ -46,7 +46,6 @@ public class ApontamentosController(IApontamentoService apontamentoService) : Co
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CriarApontamentoCommand comandoDoCliente, CancellationToken cancellationToken)
     {
-        // Colaborador nunca aponta em nome de outro: o parceiro do token sobrescreve o do corpo.
         var comando = comandoDoCliente with { ParceiroId = ResolverParceiroId(comandoDoCliente.ParceiroId) };
 
         try
@@ -60,11 +59,6 @@ public class ApontamentosController(IApontamentoService apontamentoService) : Co
         }
     }
 
-    /// <summary>
-    /// Gestor e Colaborador (universo "Parceiro") nunca apontam/consultam em nome de outro: o
-    /// parceiro vem sempre do token. Para Administrador/AdminGeral o valor do request é aceito,
-    /// mas o Service ainda valida se aquele Parceiro está no escopo do tenant do chamador.
-    /// </summary>
     private Guid ResolverParceiroId(Guid parceiroIdDoRequest)
         => User.EhParceiro() ? User.ParceiroId() ?? Guid.Empty : parceiroIdDoRequest;
 }

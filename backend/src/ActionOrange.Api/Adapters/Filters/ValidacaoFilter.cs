@@ -4,10 +4,6 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace ActionOrange.Api.Adapters.Filters;
 
-/// <summary>
-/// Executa o validator registrado para cada argumento de ação antes do controller rodar.
-/// Devolve 400 com a lista de erros por campo, no mesmo formato do ValidationProblemDetails.
-/// </summary>
 public class ValidacaoFilter(IServiceProvider serviceProvider) : IAsyncActionFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)

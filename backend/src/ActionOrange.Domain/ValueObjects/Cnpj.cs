@@ -3,11 +3,6 @@ using ActionOrange.Domain.Exceptions;
 
 namespace ActionOrange.Domain.ValueObjects;
 
-/// <summary>
-/// CNPJ no novo formato alfanumérico da Receita Federal: 12 caracteres alfanuméricos (base)
-/// seguidos de 2 dígitos verificadores sempre numéricos. Continua compatível com CNPJs
-/// puramente numéricos, já que dígitos '0'-'9' têm o mesmo valor no algoritmo.
-/// </summary>
 public partial record Cnpj
 {
     private static readonly int[] PesosDv1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
@@ -33,8 +28,6 @@ public partial record Cnpj
         if (!UltimosDoisSaoDigitos(caracteres))
             throw new DomainException("Os dois últimos caracteres do CNPJ devem ser dígitos numéricos.");
 
-        // Sequências repetidas (00.000.000/0000-00, 11.111.111/1111-11, ...) satisfazem o cálculo
-        // dos dígitos verificadores, então precisam ser barradas explicitamente.
         if (TodosOsCaracteresIguais(caracteres))
             throw new DomainException("CNPJ inválido.");
 

@@ -113,7 +113,6 @@ public class ApontamentosControllerTests(CustomWebApplicationFactory factory) : 
         var conta = await CreateContaAsync(client, organizacaoId);
         var projeto = await CreateProjetoAsync(client, conta.GetProperty("id").GetGuid(), gerente.GetProperty("id").GetGuid());
 
-        // Nenhum planejamento criado: o parceiro não tem vínculo com o projeto.
         var response = await client.PostAsJsonAsync("/api/apontamentos", new
         {
             parceiroId = consultor.GetProperty("id").GetGuid(),

@@ -72,8 +72,6 @@ public class ProjetoService(
 
     public async Task<IReadOnlyList<ProjetoDto>> SearchAsync(Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default)
     {
-        // Gestor/Colaborador (universo "Parceiro") só enxergam projetos aos quais têm vínculo —
-        // Administrador/AdminGeral continuam vendo o universo da organização (ou de todas).
         var ehParceiro = tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Colaborador;
 
         if (ehParceiro && tenantContext.ParceiroId is null)
@@ -88,8 +86,6 @@ public class ProjetoService(
 
     public async Task<IReadOnlyList<ProjetoDto>> ListVinculadosAoParceiroAsync(Guid parceiroId, CancellationToken cancellationToken = default)
     {
-        // Usado pelo Admin/AdminGeral ao escolher um Consultor no formulário de apontamento —
-        // mesma regra de vínculo ativo aplicada quando o próprio parceiro faz a busca.
         var projetos = await projetoRepository.SearchVinculadosAoParceiroAsync(parceiroId, contaId: null, busca: null, ativo: true, cancellationToken);
         return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
     }
@@ -98,8 +94,6 @@ public class ProjetoService(
     {
         var projeto = await ObterProjetoDoTenantAsync(projetoId, cancellationToken);
 
-        // Cross-tenant intencional: o vínculo é o que autoriza um Parceiro de outra organização
-        // a atuar neste projeto — por isso a busca ignora o filtro de tenant do Parceiro.
         var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(comando.ParceiroId, cancellationToken)
             ?? throw new DomainException($"Parceiro com id '{comando.ParceiroId}' não encontrado.");
 
@@ -119,8 +113,6 @@ public class ProjetoService(
     {
         var planejamento = await ObterPlanejamentoDoTenantAsync(planejamentoId, cancellationToken);
 
-        // Cross-tenant intencional (mesma exceção do fluxo de criação): o parceiro do vínculo pode
-        // ser de outra organização — a busca ignora o filtro de tenant do Parceiro.
         var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(planejamento.ParceiroId, cancellationToken)
             ?? throw new DomainException($"Parceiro com id '{planejamento.ParceiroId}' não encontrado.");
 

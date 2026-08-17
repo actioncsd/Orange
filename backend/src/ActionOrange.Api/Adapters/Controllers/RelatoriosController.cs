@@ -36,8 +36,6 @@ public class RelatoriosController(IRelatorioService relatorioService) : Controll
         [FromQuery] Guid? parceiroId, [FromQuery] DateOnly? dataInicio, [FromQuery] DateOnly? dataFim,
         [FromQuery] Guid? projetoId, CancellationToken cancellationToken)
     {
-        // Gestor/Colaborador (universo "Parceiro") sempre consultam o próprio relatório — o
-        // parceiroId do token sobrescreve qualquer valor enviado no request.
         var id = User.EhParceiro() ? User.ParceiroId() : parceiroId;
         if (id is null)
             return BadRequest(new { error = "Informe o parceiro para consultar o relatório." });
