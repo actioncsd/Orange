@@ -24,7 +24,8 @@ describe('ApontamentoForm', () => {
     await userEvent.selectOptions(screen.getByLabelText('Consultor'), 'p1');
     await userEvent.selectOptions(screen.getByLabelText('Projeto'), 'proj1');
     await userEvent.type(screen.getByLabelText('Descrição da atividade'), 'Levantamento de requisitos');
-    await userEvent.type(screen.getByLabelText('Horas alocadas'), '4');
+    await userEvent.type(screen.getByLabelText('Horas alocadas'), '02:15');
+    expect(screen.getByLabelText('Horas em decimal')).toHaveValue(2.25);
     await userEvent.click(screen.getByRole('button', { name: 'Apontar' }));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -32,7 +33,7 @@ describe('ApontamentoForm', () => {
         parceiroId: 'p1',
         projetoId: 'proj1',
         descricaoAtividade: 'Levantamento de requisitos',
-        horasAlocadas: 4,
+        horasAlocadas: 2.25,
       }),
     );
   });
