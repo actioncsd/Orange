@@ -5,8 +5,10 @@ using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application;
 using ActionOrange.Application.Abstractions;
 using ActionOrange.Infrastructure;
+using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using ActionOrange.Infrastructure.Adapters.Startup;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -63,6 +65,12 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await context.Database.MigrateAsync();
+}
 
 await AdminGeralSeeder.SeedAsync(app.Services);
 
