@@ -25,27 +25,27 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
     public async Task<Projeto?> GetByIdEntreOrganizacoesAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Projetos.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<Projeto>> SearchAsync(Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default)
     {
         var query = context.Projetos.AsNoTracking().AsQueryable();
 
-        if (contaId is not null)
-            query = query.Where(x => x.ContaId == contaId);
+        if (filtro.ContaId is not null)
+            query = query.Where(x => x.ContaId == filtro.ContaId);
 
-        if (!string.IsNullOrWhiteSpace(busca))
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
-            var termo = busca.Trim().ToLower();
+            var termo = filtro.Busca.Trim().ToLower();
             query = query.Where(x => x.Nome.ToLower().Contains(termo) || x.CodigoProjeto.ToLower().Contains(termo));
         }
 
-        if (ativo is not null)
-            query = query.Where(x => x.Ativo == ativo);
+        if (filtro.Ativo is not null)
+            query = query.Where(x => x.Ativo == filtro.Ativo);
 
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Projeto>> SearchVinculadosAoParceiroAsync(
-        Guid parceiroId, Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default)
+        Guid parceiroId, FiltroProjeto filtro, CancellationToken cancellationToken = default)
     {
         var projetosVinculadosIds = context.PlanejamentosProjeto
             .Where(v => v.ParceiroId == parceiroId && v.Ativo)
@@ -54,17 +54,17 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
         var query = context.Projetos.IgnoreQueryFilters().AsNoTracking()
             .Where(x => projetosVinculadosIds.Contains(x.Id) && x.Ativo);
 
-        if (contaId is not null)
-            query = query.Where(x => x.ContaId == contaId);
+        if (filtro.ContaId is not null)
+            query = query.Where(x => x.ContaId == filtro.ContaId);
 
-        if (!string.IsNullOrWhiteSpace(busca))
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
-            var termo = busca.Trim().ToLower();
+            var termo = filtro.Busca.Trim().ToLower();
             query = query.Where(x => x.Nome.ToLower().Contains(termo) || x.CodigoProjeto.ToLower().Contains(termo));
         }
 
-        if (ativo is not null)
-            query = query.Where(x => x.Ativo == ativo);
+        if (filtro.Ativo is not null)
+            query = query.Where(x => x.Ativo == filtro.Ativo);
 
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }

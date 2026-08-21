@@ -3,6 +3,7 @@ using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
@@ -70,23 +71,26 @@ public class ProjetoService(
         return mapper.Map<ProjetoDto>(projeto);
     }
 
-    public async Task<IReadOnlyList<ProjetoDto>> SearchAsync(Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProjetoDto>> SearchAsync(BuscarProjetosQuery query, CancellationToken cancellationToken = default)
     {
         var ehParceiro = tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Colaborador;
 
         if (ehParceiro && tenantContext.ParceiroId is null)
             return [];
 
+        var filtro = mapper.Map<FiltroProjeto>(query);
+
         var projetos = ehParceiro
-            ? await projetoRepository.SearchVinculadosAoParceiroAsync(tenantContext.ParceiroId!.Value, contaId, busca, ativo, cancellationToken)
-            : await projetoRepository.SearchAsync(contaId, busca, ativo, cancellationToken);
+            ? await projetoRepository.SearchVinculadosAoParceiroAsync(tenantContext.ParceiroId!.Value, filtro, cancellationToken)
+            : await projetoRepository.SearchAsync(filtro, cancellationToken);
 
         return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
     }
 
     public async Task<IReadOnlyList<ProjetoDto>> ListVinculadosAoParceiroAsync(Guid parceiroId, CancellationToken cancellationToken = default)
     {
-        var projetos = await projetoRepository.SearchVinculadosAoParceiroAsync(parceiroId, contaId: null, busca: null, ativo: true, cancellationToken);
+        var filtro = new FiltroProjeto(ContaId: null, Busca: null, Ativo: true);
+        var projetos = await projetoRepository.SearchVinculadosAoParceiroAsync(parceiroId, filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
     }
 

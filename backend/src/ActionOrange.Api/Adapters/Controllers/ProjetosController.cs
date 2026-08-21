@@ -1,5 +1,7 @@
+using ActionOrange.Api.Adapters.Controllers.Requests;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +14,8 @@ namespace ActionOrange.Api.Adapters.Controllers;
 public class ProjetosController(IProjetoService projetoService) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] Guid? contaId, [FromQuery] string? busca, [FromQuery] bool? ativo, CancellationToken cancellationToken)
-        => Ok(await projetoService.SearchAsync(contaId, busca, ativo, cancellationToken));
+    public async Task<IActionResult> GetAll([FromQuery] ProjetosQuery query, CancellationToken cancellationToken)
+        => Ok(await projetoService.SearchAsync(new BuscarProjetosQuery(query.ContaId, query.Busca, query.Ativo), cancellationToken));
 
     [HttpPost]
     [Authorize(Roles = "AdminGeral,Administrador")]

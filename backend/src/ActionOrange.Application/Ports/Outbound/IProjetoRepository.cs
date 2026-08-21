@@ -2,6 +2,8 @@ using ActionOrange.Domain.Entities;
 
 namespace ActionOrange.Application.Ports.Outbound;
 
+public record FiltroProjeto(Guid? ContaId, string? Busca, bool? Ativo);
+
 public interface IProjetoRepository
 {
     Task AddAsync(Projeto projeto, CancellationToken cancellationToken = default);
@@ -10,8 +12,8 @@ public interface IProjetoRepository
 
     Task<Projeto?> GetByIdEntreOrganizacoesAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Projeto>> SearchAsync(Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Projeto>> SearchVinculadosAoParceiroAsync(
-        Guid parceiroId, Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default);
+        Guid parceiroId, FiltroProjeto filtro, CancellationToken cancellationToken = default);
 }

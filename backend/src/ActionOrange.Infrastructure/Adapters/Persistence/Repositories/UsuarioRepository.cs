@@ -39,18 +39,18 @@ public class UsuarioRepository(AppDbContext context) : IUsuarioRepository
         return await context.Usuarios.FirstOrDefaultAsync(x => x.Email == valorEmail, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Usuario>> SearchAsync(Guid organizacaoId, string? busca, bool? ativo, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Usuario>> SearchAsync(FiltroUsuario filtro, CancellationToken cancellationToken = default)
     {
-        var query = context.Usuarios.AsNoTracking().Where(x => x.OrganizacaoId == organizacaoId);
+        var query = context.Usuarios.AsNoTracking().Where(x => x.OrganizacaoId == filtro.OrganizacaoId);
 
-        if (!string.IsNullOrWhiteSpace(busca))
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
-            var termo = busca.Trim().ToLower();
+            var termo = filtro.Busca.Trim().ToLower();
             query = query.Where(x => x.Nome.ToLower().Contains(termo));
         }
 
-        if (ativo is not null)
-            query = query.Where(x => x.Ativo == ativo);
+        if (filtro.Ativo is not null)
+            query = query.Where(x => x.Ativo == filtro.Ativo);
 
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }

@@ -5,6 +5,7 @@ using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Exceptions;
+using ActionOrange.Domain.ValueObjects;
 using AutoMapper;
 
 namespace ActionOrange.Application.Services;
@@ -13,9 +14,7 @@ public class OrganizacaoService(IOrganizacaoRepository repository, ITenantContex
 {
     public async Task<OrganizacaoDto> CreateAsync(CriarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
     {
-        var organizacao = Organizacao.Create(
-            comando.Cnpj, comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
-            comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone, comando.PercentualImposto);
+        var organizacao = mapper.Map<Organizacao>(comando);
 
         await repository.AddAsync(organizacao, cancellationToken);
 
@@ -29,9 +28,11 @@ public class OrganizacaoService(IOrganizacaoRepository repository, ITenantContex
         var organizacao = await repository.GetByIdAsync(id, cancellationToken)
             ?? throw new DomainException("Organização não encontrada.");
 
-        organizacao.Update(
+        var dados = EnderecoContato.Create(
             comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
-            comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone, comando.PercentualImposto);
+            comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
+
+        organizacao.Update(dados, comando.PercentualImposto);
 
         await repository.UpdateAsync(organizacao, cancellationToken);
 

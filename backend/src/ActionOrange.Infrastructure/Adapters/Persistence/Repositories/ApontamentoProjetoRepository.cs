@@ -19,25 +19,24 @@ public class ApontamentoProjetoRepository(AppDbContext context) : IApontamentoPr
             .Where(x => x.ParceiroId == parceiroId && x.DataApontamento == data)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<ApontamentoProjeto>> GetByFiltrosAsync(
-        Guid? parceiroId, Guid? projetoId, DateOnly? dataInicio, DateOnly? dataFim, Guid? organizacaoId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ApontamentoProjeto>> GetByFiltrosAsync(FiltroApontamento filtro, CancellationToken cancellationToken = default)
     {
         var query = context.ApontamentosProjeto.AsNoTracking().AsQueryable();
 
-        if (parceiroId is not null)
-            query = query.Where(x => x.ParceiroId == parceiroId);
+        if (filtro.ParceiroId is not null)
+            query = query.Where(x => x.ParceiroId == filtro.ParceiroId);
 
-        if (projetoId is not null)
-            query = query.Where(x => x.ProjetoId == projetoId);
+        if (filtro.ProjetoId is not null)
+            query = query.Where(x => x.ProjetoId == filtro.ProjetoId);
 
-        if (organizacaoId is not null)
-            query = query.Where(x => x.OrganizacaoId == organizacaoId);
+        if (filtro.OrganizacaoId is not null)
+            query = query.Where(x => x.OrganizacaoId == filtro.OrganizacaoId);
 
-        if (dataInicio is not null)
-            query = query.Where(x => x.DataApontamento >= dataInicio);
+        if (filtro.DataInicio is not null)
+            query = query.Where(x => x.DataApontamento >= filtro.DataInicio);
 
-        if (dataFim is not null)
-            query = query.Where(x => x.DataApontamento <= dataFim);
+        if (filtro.DataFim is not null)
+            query = query.Where(x => x.DataApontamento <= filtro.DataFim);
 
         return await query.OrderByDescending(x => x.DataApontamento).ToListAsync(cancellationToken);
     }

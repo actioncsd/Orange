@@ -1,6 +1,7 @@
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
+using ActionOrange.Domain.ValueObjects;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,21 +24,23 @@ public static class AdminGeralSeeder
         if (jaExisteAdminGeral)
             return;
 
-        var emailAdminGeral = configuration["Bootstrap:AdminGeralEmail"] ?? "rafael.nogueira@orange.com";
+        var email = configuration["Bootstrap:AdminGeralEmail"] ?? "rafael.nogueira@orange.com";
         var senhaAdminGeral = configuration["Bootstrap:AdminGeralSenha"] ?? "OrangeSenha@123";
 
         var organizacao = await context.Organizacoes.FirstOrDefaultAsync(cancellationToken);
         if (organizacao is null)
         {
-            organizacao = Organizacao.Create(
-                "11.444.777/0001-61", "Orange", "Orange Tecnologia Ltda",
-                "N/A", "N/A", "N/A", "00000-000", "SP", "contato@orange.com", "00000000000", 0);
+            var dados = EnderecoContato.Create(
+                "Organização Raiz", "Organização Raiz (Sistema)", "N/A", "N/A", "N/A",
+                "00000-000", "SP", email, "00000000000");
+
+            organizacao = Organizacao.Create("11.444.777/0001-61", dados, 0);
 
             await context.Organizacoes.AddAsync(organizacao, cancellationToken);
         }
 
         var adminGeral = Usuario.Create(
-            organizacao.Id, null, "Rafael Nogueira", emailAdminGeral, passwordHasher.Hash(senhaAdminGeral), PerfilUsuario.AdminGeral);
+            organizacao.Id, null, "Rafael Nogueira", email, passwordHasher.Hash(senhaAdminGeral), PerfilUsuario.AdminGeral);
         await context.Usuarios.AddAsync(adminGeral, cancellationToken);
 
         var administrador = Usuario.Create(
@@ -56,6 +59,6 @@ public static class AdminGeralSeeder
 
         logger.LogWarning(
             "Usuários iniciais criados. AdminGeral: {AdminGeralEmail} | Administrador: camila.duarte@orange.com | Colaborador: bruno.ferreira@orange.com — troque as senhas padrão imediatamente após o primeiro login.",
-            emailAdminGeral);
+            email);
     }
 }
