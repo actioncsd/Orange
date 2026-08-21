@@ -1,0 +1,27 @@
+using ActionOrange.Application.Ports.Outbound;
+using ActionOrange.Domain.Entities;
+using ActionOrange.Infrastructure.Adapters.Persistence.Context;
+using Microsoft.EntityFrameworkCore;
+
+namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
+
+public class OrganizacaoRepository(AppDbContext context) : IOrganizacaoRepository
+{
+    public async Task AddAsync(Organizacao organizacao, CancellationToken cancellationToken = default)
+    {
+        await context.Organizacoes.AddAsync(organizacao, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Organizacao?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => await context.Organizacoes.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    public async Task UpdateAsync(Organizacao organizacao, CancellationToken cancellationToken = default)
+    {
+        context.Organizacoes.Update(organizacao);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Organizacao>> GetAllAsync(CancellationToken cancellationToken = default)
+        => await context.Organizacoes.AsNoTracking().ToListAsync(cancellationToken);
+}

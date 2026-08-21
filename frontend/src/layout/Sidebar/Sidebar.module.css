@@ -1,0 +1,58 @@
+.sidebar {
+  width: 240px;
+  min-width: 240px;
+  background: var(--ao-sidebar-bg);
+}
+
+.logoMark {
+  width: 34px;
+  height: 34px;
+  background: var(--bs-primary);
+  color: #fff;
+  font-size: 0.85rem;
+}
+
+.link {
+  color: var(--ao-sidebar-text);
+  font-size: 0.87rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--ao-sidebar-hover);
+  color: #fff;
+}
+
+.linkActive {
+  background: var(--bs-primary);
+  color: #fff;
+}
+
+.perfilBadge {
+  background: var(--ao-sidebar-hover);
+  color: var(--ao-sidebar-text);
+  font-size: 0.7rem;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 30;
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: var(--bs-box-shadow-lg);
+  }
+
+  .aberta {
+    transform: translateX(0);
+  }
+}

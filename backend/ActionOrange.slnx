@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ActionOrange.Api/ActionOrange.Api.csproj" />
+    <Project Path="src/ActionOrange.Application/ActionOrange.Application.csproj" />
+    <Project Path="src/ActionOrange.Domain/ActionOrange.Domain.csproj" />
+    <Project Path="src/ActionOrange.Infrastructure/ActionOrange.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ActionOrange.Api.Tests/ActionOrange.Api.Tests.csproj" />
+    <Project Path="tests/ActionOrange.Application.Tests/ActionOrange.Application.Tests.csproj" />
+    <Project Path="tests/ActionOrange.Domain.Tests/ActionOrange.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
