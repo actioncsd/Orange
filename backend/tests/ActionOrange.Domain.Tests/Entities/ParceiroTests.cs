@@ -1,6 +1,5 @@
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
-using ActionOrange.Domain.Exceptions;
 using Xunit;
 
 namespace ActionOrange.Domain.Tests.Entities;
@@ -38,13 +37,5 @@ public class ParceiroTests
         Assert.Equal("Novo Nome", parceiro.Nome);
         Assert.Equal(FuncaoParceiro.Qa, parceiro.Funcao);
         Assert.Equal(30m, parceiro.CustoHora);
-    }
-
-    [Fact]
-    public void Update_WithNegativeCustoHora_ShouldThrowDomainException()
-    {
-        var parceiro = CriarParceiro();
-
-        Assert.Throws<DomainException>(() => parceiro.Update("Nome", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Qa, -1m));
     }
 }

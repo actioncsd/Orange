@@ -3,8 +3,10 @@ using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Exceptions;
+using ActionOrange.Domain.ValueObjects;
 using AutoMapper;
 
 namespace ActionOrange.Application.Services;
@@ -20,9 +22,11 @@ public class ContaService(
         var organizacao = await organizacaoRepository.GetByIdAsync(tenantContext.OrganizacaoId, cancellationToken)
             ?? throw new DomainException("Organização não encontrada.");
 
-        var conta = Conta.Create(
-            organizacao.Id, comando.Cnpj, comando.Nome, comando.RazaoSocial, comando.Endereco,
-            comando.Bairro, comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
+        var dados = EnderecoContato.Create(
+            comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
+            comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
+
+        var conta = Conta.Create(organizacao.Id, comando.Cnpj, dados);
 
         await contaRepository.AddAsync(conta, cancellationToken);
 
@@ -33,9 +37,11 @@ public class ContaService(
     {
         var conta = await ObterContaDoTenantAsync(id, cancellationToken);
 
-        conta.Update(
-            comando.Nome, comando.RazaoSocial, comando.Endereco,
-            comando.Bairro, comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
+        var dados = EnderecoContato.Create(
+            comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
+            comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
+
+        conta.Update(dados);
 
         await contaRepository.UpdateAsync(conta, cancellationToken);
 
@@ -62,11 +68,12 @@ public class ContaService(
         return mapper.Map<ContaDto>(conta);
     }
 
-    public async Task<IReadOnlyList<ContaDto>> SearchAsync(string? busca, bool? ativo, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ContaDto>> SearchAsync(BuscaAtivoQuery query, CancellationToken cancellationToken = default)
     {
         Guid? organizacaoId = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
 
-        var contas = await contaRepository.SearchAsync(organizacaoId, busca, ativo, cancellationToken);
+        var filtro = mapper.Map<FiltroConta>(query) with { OrganizacaoId = organizacaoId };
+        var contas = await contaRepository.SearchAsync(filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<ContaDto>>(contas);
     }
 

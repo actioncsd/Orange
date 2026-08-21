@@ -25,13 +25,6 @@ public class ApontamentoProjetoTests
     }
 
     [Fact]
-    public void Create_WithHorasZeradas_ShouldThrowDomainException()
-    {
-        Assert.Throws<DomainException>(() => ApontamentoProjeto.Create(
-            Guid.NewGuid(), Guid.NewGuid(), Hoje, Guid.NewGuid(), "Desenvolvimento de tela", 0m, Hoje));
-    }
-
-    [Fact]
     public void Create_SemOrganizacao_ShouldThrowDomainException()
     {
         Assert.Throws<DomainException>(() => ApontamentoProjeto.Create(

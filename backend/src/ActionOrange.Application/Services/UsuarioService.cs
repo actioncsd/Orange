@@ -3,6 +3,7 @@ using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Exceptions;
 using ActionOrange.Domain.ValueObjects;
@@ -77,9 +78,10 @@ public class UsuarioService(
         return mapper.Map<UsuarioDto>(usuario);
     }
 
-    public async Task<IReadOnlyList<UsuarioDto>> SearchAsync(string? busca, bool? ativo, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<UsuarioDto>> SearchAsync(BuscaAtivoQuery query, CancellationToken cancellationToken = default)
     {
-        var usuarios = await usuarioRepository.SearchAsync(tenantContext.OrganizacaoId, busca, ativo, cancellationToken);
+        var filtro = mapper.Map<FiltroUsuario>(query) with { OrganizacaoId = tenantContext.OrganizacaoId };
+        var usuarios = await usuarioRepository.SearchAsync(filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<UsuarioDto>>(usuarios);
     }
 

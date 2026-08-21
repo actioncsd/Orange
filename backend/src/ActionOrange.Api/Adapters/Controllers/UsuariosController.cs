@@ -1,5 +1,7 @@
+using ActionOrange.Api.Adapters.Controllers.Requests;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
+using AppQueries = ActionOrange.Application.Queries;
 using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,8 +14,8 @@ namespace ActionOrange.Api.Adapters.Controllers;
 public class UsuariosController(IUsuarioService usuarioService) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] string? busca, [FromQuery] bool? ativo, CancellationToken cancellationToken)
-        => Ok(await usuarioService.SearchAsync(busca, ativo, cancellationToken));
+    public async Task<IActionResult> GetAll([FromQuery] BuscaAtivoQuery query, CancellationToken cancellationToken)
+        => Ok(await usuarioService.SearchAsync(new AppQueries.BuscaAtivoQuery(query.Busca, query.Ativo), cancellationToken));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CriarUsuarioCommand comando, CancellationToken cancellationToken)
