@@ -42,7 +42,7 @@ function App() {
                     <Route path="/organizacao" element={<Organizacao />} />
                   </Route>
 
-                  <Route element={<ProtectedRoute perfisPermitidos={['AdminGeral']} />}>
+                  <Route element={<ProtectedRoute perfisPermitidos={['Gestor']} />}>
                     <Route path="/vinculos" element={<Vinculos />} />
                   </Route>
                 </Route>
