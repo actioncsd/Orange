@@ -38,8 +38,6 @@ public class Parceiro
         if (organizacaoId == Guid.Empty)
             throw new DomainException("O parceiro deve estar vinculado a uma organização.");
 
-        ValidarCampos(nome, custoHora);
-
         return new Parceiro(Guid.NewGuid(), organizacaoId, nome, Cpf.Create(cpf), tipoContrato, funcao, custoHora, ativo: true);
     }
 
@@ -50,8 +48,6 @@ public class Parceiro
 
     public void Update(string nome, TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora)
     {
-        ValidarCampos(nome, custoHora);
-
         Nome = nome;
         TipoContrato = tipoContrato;
         Funcao = funcao;
@@ -65,16 +61,4 @@ public class Parceiro
     public bool EhAdministrativo => Funcao == FuncaoParceiro.Administrativo;
 
     public bool EhGerente => Funcao == FuncaoParceiro.GerenteDeProjetos;
-
-    private static void ValidarCampos(string nome, decimal custoHora)
-    {
-        if (string.IsNullOrWhiteSpace(nome))
-            throw new DomainException("Nome do parceiro não pode ser vazio.");
-
-        if (nome.Length > 40)
-            throw new DomainException("Nome do parceiro não pode exceder 40 posições.");
-
-        if (custoHora < 0)
-            throw new DomainException("Custo hora do parceiro não pode ser negativo.");
-    }
 }

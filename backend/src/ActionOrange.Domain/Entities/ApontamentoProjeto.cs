@@ -41,12 +41,6 @@ public class ApontamentoProjeto
         if (dataApontamento > hoje)
             throw new DomainException("Não é permitido apontar horas em datas futuras.");
 
-        if (string.IsNullOrWhiteSpace(descricaoAtividade) || descricaoAtividade.Length > 50)
-            throw new DomainException("Descrição da atividade é obrigatória e não pode exceder 50 posições.");
-
-        if (horasAlocadas <= 0)
-            throw new DomainException("Horas alocadas devem ser maiores que zero.");
-
         return new ApontamentoProjeto(Guid.NewGuid(), organizacaoId, parceiroId, dataApontamento, projetoId, descricaoAtividade, horasAlocadas);
     }
 

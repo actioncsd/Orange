@@ -51,8 +51,6 @@ public class Projeto
         if (gerenteResponsavelId == Guid.Empty)
             throw new DomainException("O projeto deve ter um gerente responsável.");
 
-        ValidarCampos(codigoProjeto, nome, descricao, custoComercialPlanejado, valorVenda);
-
         var projeto = new Projeto(
             Guid.NewGuid(), organizacaoId, contaId, codigoProjeto, nome, descricao,
             gerenteResponsavelId, tipoProjeto, custoComercialPlanejado, valorVenda, ativo: true);
@@ -79,8 +77,6 @@ public class Projeto
         if (gerenteResponsavelId == Guid.Empty)
             throw new DomainException("O projeto deve ter um gerente responsável.");
 
-        ValidarCampos(codigoProjeto, nome, descricao, custoComercialPlanejado, valorVenda);
-
         CodigoProjeto = codigoProjeto;
         Nome = nome;
         Descricao = descricao;
@@ -100,20 +96,5 @@ public class Projeto
     {
         Impostos = ValorVenda * (percentualImpostoOrganizacao / 100m);
         MargemPlanejada = ValorVenda - CustoComercialPlanejado - Impostos;
-    }
-
-    private static void ValidarCampos(string codigoProjeto, string nome, string descricao, decimal custoComercialPlanejado, decimal valorVenda)
-    {
-        if (string.IsNullOrWhiteSpace(codigoProjeto))
-            throw new DomainException("Código do projeto não pode ser vazio.");
-
-        if (string.IsNullOrWhiteSpace(nome) || nome.Length > 40)
-            throw new DomainException("Nome do projeto é obrigatório e não pode exceder 40 posições.");
-
-        if (descricao.Length > 100)
-            throw new DomainException("Descrição não pode exceder 100 posições.");
-
-        if (custoComercialPlanejado < 0 || valorVenda < 0)
-            throw new DomainException("Custo comercial planejado e valor de venda não podem ser negativos.");
     }
 }

@@ -21,83 +21,48 @@ public class Conta
 
     private Conta() { }
 
-    private Conta(
-        Guid id, Guid organizacaoId, Cnpj cnpj, string nome, string razaoSocial, string endereco,
-        string bairro, string cidade, Cep cep, string uf, Email email, Telefone telefone, bool ativo)
+    private Conta(Guid id, Guid organizacaoId, Cnpj cnpj, EnderecoContato dados, bool ativo)
     {
         Id = id;
         OrganizacaoId = organizacaoId;
         Cnpj = cnpj;
-        Nome = nome;
-        RazaoSocial = razaoSocial;
-        Endereco = endereco;
-        Bairro = bairro;
-        Cidade = cidade;
-        Cep = cep;
-        Uf = uf;
-        Email = email;
-        Telefone = telefone;
+        Nome = dados.Nome;
+        RazaoSocial = dados.RazaoSocial;
+        Endereco = dados.Endereco;
+        Bairro = dados.Bairro;
+        Cidade = dados.Cidade;
+        Cep = dados.Cep;
+        Uf = dados.Uf;
+        Email = dados.Email;
+        Telefone = dados.Telefone;
         Ativo = ativo;
     }
 
-    public static Conta Create(
-        Guid organizacaoId, string cnpj, string nome, string razaoSocial, string endereco,
-        string bairro, string cidade, string cep, string uf, string email, string telefone)
+    public static Conta Create(Guid organizacaoId, string cnpj, EnderecoContato dados)
     {
         if (organizacaoId == Guid.Empty)
             throw new DomainException("A conta deve estar vinculada a uma organização.");
 
-        ValidarCampos(nome, razaoSocial, endereco, bairro, cidade, uf);
-
-        return new Conta(
-            Guid.NewGuid(), organizacaoId, Cnpj.Create(cnpj), nome, razaoSocial, endereco,
-            bairro, cidade, Cep.Create(cep), uf.ToUpperInvariant(), Email.Create(email), Telefone.Create(telefone), ativo: true);
+        return new Conta(Guid.NewGuid(), organizacaoId, Cnpj.Create(cnpj), dados, ativo: true);
     }
 
-    public static Conta Restore(
-        Guid id, Guid organizacaoId, Cnpj cnpj, string nome, string razaoSocial, string endereco,
-        string bairro, string cidade, Cep cep, string uf, Email email, Telefone telefone, bool ativo)
-        => new(id, organizacaoId, cnpj, nome, razaoSocial, endereco, bairro, cidade, cep, uf, email, telefone, ativo);
+    public static Conta Restore(Guid id, Guid organizacaoId, Cnpj cnpj, EnderecoContato dados, bool ativo)
+        => new(id, organizacaoId, cnpj, dados, ativo);
 
-    public void Update(
-        string nome, string razaoSocial, string endereco, string bairro,
-        string cidade, string cep, string uf, string email, string telefone)
+    public void Update(EnderecoContato dados)
     {
-        ValidarCampos(nome, razaoSocial, endereco, bairro, cidade, uf);
-
-        Nome = nome;
-        RazaoSocial = razaoSocial;
-        Endereco = endereco;
-        Bairro = bairro;
-        Cidade = cidade;
-        Cep = Cep.Create(cep);
-        Uf = uf.ToUpperInvariant();
-        Email = Email.Create(email);
-        Telefone = Telefone.Create(telefone);
+        Nome = dados.Nome;
+        RazaoSocial = dados.RazaoSocial;
+        Endereco = dados.Endereco;
+        Bairro = dados.Bairro;
+        Cidade = dados.Cidade;
+        Cep = dados.Cep;
+        Uf = dados.Uf;
+        Email = dados.Email;
+        Telefone = dados.Telefone;
     }
 
     public void Ativar() => Ativo = true;
 
     public void Inativar() => Ativo = false;
-
-    private static void ValidarCampos(string nome, string razaoSocial, string endereco, string bairro, string cidade, string uf)
-    {
-        ValidarCampoObrigatorio(nome, "Nome da Conta", 40);
-        ValidarCampoObrigatorio(razaoSocial, "Razão Social", 40);
-        ValidarCampoObrigatorio(endereco, "Endereço", 50);
-        ValidarCampoObrigatorio(bairro, "Bairro", 20);
-        ValidarCampoObrigatorio(cidade, "Cidade", 20);
-
-        if (uf.Length != 2)
-            throw new DomainException("UF deve conter 2 posições.");
-    }
-
-    private static void ValidarCampoObrigatorio(string valor, string nomeCampo, int tamanhoMaximo)
-    {
-        if (string.IsNullOrWhiteSpace(valor))
-            throw new DomainException($"{nomeCampo} não pode ser vazio.");
-
-        if (valor.Length > tamanhoMaximo)
-            throw new DomainException($"{nomeCampo} não pode exceder {tamanhoMaximo} posições.");
-    }
 }

@@ -1,4 +1,3 @@
-using ActionOrange.Domain.Exceptions;
 using ActionOrange.Domain.ValueObjects;
 
 namespace ActionOrange.Domain.Entities;
@@ -20,84 +19,39 @@ public class Organizacao
 
     private Organizacao() { }
 
-    private Organizacao(
-        Guid id, Cnpj cnpj, string nome, string razaoSocial, string endereco, string bairro,
-        string cidade, Cep cep, string uf, Email email, Telefone telefone, decimal percentualImposto)
+    private Organizacao(Guid id, Cnpj cnpj, EnderecoContato dados, decimal percentualImposto)
     {
         Id = id;
         Cnpj = cnpj;
-        Nome = nome;
-        RazaoSocial = razaoSocial;
-        Endereco = endereco;
-        Bairro = bairro;
-        Cidade = cidade;
-        Cep = cep;
-        Uf = uf;
-        Email = email;
-        Telefone = telefone;
+        Nome = dados.Nome;
+        RazaoSocial = dados.RazaoSocial;
+        Endereco = dados.Endereco;
+        Bairro = dados.Bairro;
+        Cidade = dados.Cidade;
+        Cep = dados.Cep;
+        Uf = dados.Uf;
+        Email = dados.Email;
+        Telefone = dados.Telefone;
         PercentualImposto = percentualImposto;
     }
 
-    public static Organizacao Create(
-        string cnpj, string nome, string razaoSocial, string endereco, string bairro,
-        string cidade, string cep, string uf, string email, string telefone, decimal percentualImposto)
+    public static Organizacao Create(string cnpj, EnderecoContato dados, decimal percentualImposto)
+        => new(Guid.NewGuid(), Cnpj.Create(cnpj), dados, percentualImposto);
+
+    public void Update(EnderecoContato dados, decimal percentualImposto)
     {
-        ValidarCampoObrigatorio(nome, "Nome", 40);
-        ValidarCampoObrigatorio(razaoSocial, "Razão Social", 40);
-        ValidarCampoObrigatorio(endereco, "Endereço", 50);
-        ValidarCampoObrigatorio(bairro, "Bairro", 20);
-        ValidarCampoObrigatorio(cidade, "Cidade", 20);
-
-        if (uf.Length != 2)
-            throw new DomainException("UF deve conter 2 posições.");
-
-        if (percentualImposto is < 0 or > 100)
-            throw new DomainException("Percentual de imposto deve estar entre 0 e 100.");
-
-        return new Organizacao(
-            Guid.NewGuid(), Cnpj.Create(cnpj), nome, razaoSocial, endereco, bairro,
-            cidade, Cep.Create(cep), uf.ToUpperInvariant(), Email.Create(email), Telefone.Create(telefone), percentualImposto);
-    }
-
-    public void Update(
-        string nome, string razaoSocial, string endereco, string bairro,
-        string cidade, string cep, string uf, string email, string telefone, decimal percentualImposto)
-    {
-        ValidarCampoObrigatorio(nome, "Nome", 40);
-        ValidarCampoObrigatorio(razaoSocial, "Razão Social", 40);
-        ValidarCampoObrigatorio(endereco, "Endereço", 50);
-        ValidarCampoObrigatorio(bairro, "Bairro", 20);
-        ValidarCampoObrigatorio(cidade, "Cidade", 20);
-
-        if (uf.Length != 2)
-            throw new DomainException("UF deve conter 2 posições.");
-
-        if (percentualImposto is < 0 or > 100)
-            throw new DomainException("Percentual de imposto deve estar entre 0 e 100.");
-
-        Nome = nome;
-        RazaoSocial = razaoSocial;
-        Endereco = endereco;
-        Bairro = bairro;
-        Cidade = cidade;
-        Cep = Cep.Create(cep);
-        Uf = uf.ToUpperInvariant();
-        Email = Email.Create(email);
-        Telefone = Telefone.Create(telefone);
+        Nome = dados.Nome;
+        RazaoSocial = dados.RazaoSocial;
+        Endereco = dados.Endereco;
+        Bairro = dados.Bairro;
+        Cidade = dados.Cidade;
+        Cep = dados.Cep;
+        Uf = dados.Uf;
+        Email = dados.Email;
+        Telefone = dados.Telefone;
         PercentualImposto = percentualImposto;
     }
 
-    public static Organizacao Restore(
-        Guid id, Cnpj cnpj, string nome, string razaoSocial, string endereco, string bairro,
-        string cidade, Cep cep, string uf, Email email, Telefone telefone, decimal percentualImposto)
-        => new(id, cnpj, nome, razaoSocial, endereco, bairro, cidade, cep, uf, email, telefone, percentualImposto);
-
-    private static void ValidarCampoObrigatorio(string valor, string nomeCampo, int tamanhoMaximo)
-    {
-        if (string.IsNullOrWhiteSpace(valor))
-            throw new DomainException($"{nomeCampo} não pode ser vazio.");
-
-        if (valor.Length > tamanhoMaximo)
-            throw new DomainException($"{nomeCampo} não pode exceder {tamanhoMaximo} posições.");
-    }
+    public static Organizacao Restore(Guid id, Cnpj cnpj, EnderecoContato dados, decimal percentualImposto)
+        => new(id, cnpj, dados, percentualImposto);
 }

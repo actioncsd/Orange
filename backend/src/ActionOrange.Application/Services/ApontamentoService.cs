@@ -3,6 +3,7 @@ using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
@@ -43,15 +44,15 @@ public class ApontamentoService(
         return mapper.Map<ApontamentoProjetoDto>(apontamento);
     }
 
-    public async Task<IReadOnlyList<ApontamentoProjetoDto>> ListAsync(
-        Guid? parceiroId, Guid? projetoId, DateOnly? dataInicio, DateOnly? dataFim, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ApontamentoProjetoDto>> ListAsync(ListarApontamentosQuery query, CancellationToken cancellationToken = default)
     {
-        if (parceiroId is not null)
-            await ObterParceiroNoEscopoAsync(parceiroId.Value, cancellationToken);
+        if (query.ParceiroId is not null)
+            await ObterParceiroNoEscopoAsync(query.ParceiroId.Value, cancellationToken);
 
-        Guid? organizacaoId = !tenantContext.EhAdminGeral && parceiroId is null ? tenantContext.OrganizacaoId : null;
+        Guid? organizacaoId = !tenantContext.EhAdminGeral && query.ParceiroId is null ? tenantContext.OrganizacaoId : null;
 
-        var apontamentos = await apontamentoRepository.GetByFiltrosAsync(parceiroId, projetoId, dataInicio, dataFim, organizacaoId, cancellationToken);
+        var filtro = mapper.Map<FiltroApontamento>(query) with { OrganizacaoId = organizacaoId };
+        var apontamentos = await apontamentoRepository.GetByFiltrosAsync(filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<ApontamentoProjetoDto>>(apontamentos);
     }
 

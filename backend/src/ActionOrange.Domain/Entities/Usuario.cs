@@ -34,14 +34,8 @@ public class Usuario
         if (organizacaoId == Guid.Empty)
             throw new DomainException("O usuário deve estar vinculado a uma organização.");
 
-        if (string.IsNullOrWhiteSpace(nome) || nome.Length > 60)
-            throw new DomainException("Nome do usuário é obrigatório e não pode exceder 60 posições.");
-
         if (string.IsNullOrWhiteSpace(senhaHash))
             throw new DomainException("Senha do usuário é obrigatória.");
-
-        if (perfil is PerfilUsuario.Colaborador or PerfilUsuario.Gestor && parceiroId is null)
-            throw new DomainException("Usuários com perfil Gestor ou Colaborador devem estar vinculados a um Parceiro.");
 
         return new Usuario(Guid.NewGuid(), organizacaoId, parceiroId, nome, Email.Create(email), senhaHash, perfil, ativo: true);
     }
@@ -51,12 +45,6 @@ public class Usuario
 
     public void Update(Guid? parceiroId, string nome, PerfilUsuario perfil)
     {
-        if (string.IsNullOrWhiteSpace(nome) || nome.Length > 60)
-            throw new DomainException("Nome do usuário é obrigatório e não pode exceder 60 posições.");
-
-        if (perfil is PerfilUsuario.Colaborador or PerfilUsuario.Gestor && parceiroId is null)
-            throw new DomainException("Usuários com perfil Gestor ou Colaborador devem estar vinculados a um Parceiro.");
-
         ParceiroId = parceiroId;
         Nome = nome;
         Perfil = perfil;

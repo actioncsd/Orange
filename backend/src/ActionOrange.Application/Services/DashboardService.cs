@@ -2,15 +2,16 @@ using ActionOrange.Application.Abstractions;
 using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Enums;
 
 namespace ActionOrange.Application.Services;
 
 public class DashboardService(IDashboardRepository repository, ITenantContext tenantContext) : IDashboardService
 {
-    public async Task<DashboardDto> ObterAsync(DateOnly dataInicio, DateOnly dataFim, Guid? projetoId = null, Guid? parceiroId = null, CancellationToken cancellationToken = default)
+    public async Task<DashboardDto> ObterAsync(ObterDashboardQuery query, CancellationToken cancellationToken = default)
     {
-        var filtro = MontarFiltroDoPerfil(dataInicio, dataFim, projetoId, parceiroId);
+        var filtro = MontarFiltroDoPerfil(query);
 
         var fatos = await repository.ObterFatosAsync(filtro, cancellationToken);
         var projetosAtivos = await repository.ContarProjetosAtivosAsync(filtro.OrganizacaoId, cancellationToken);
@@ -43,10 +44,10 @@ public class DashboardService(IDashboardRepository repository, ITenantContext te
         return new DashboardDto(resumo, horasPorProjeto, horasPorDia, horasPorParceiro);
     }
 
-    private FiltroDashboard MontarFiltroDoPerfil(DateOnly dataInicio, DateOnly dataFim, Guid? projetoId, Guid? parceiroId) => tenantContext.Perfil switch
+    private FiltroDashboard MontarFiltroDoPerfil(ObterDashboardQuery query) => tenantContext.Perfil switch
     {
-        PerfilUsuario.AdminGeral => new FiltroDashboard(null, parceiroId, dataInicio, dataFim, projetoId),
-        PerfilUsuario.Gestor or PerfilUsuario.Colaborador => new FiltroDashboard(null, tenantContext.ParceiroId, dataInicio, dataFim, projetoId),
-        _ => new FiltroDashboard(tenantContext.OrganizacaoId, parceiroId, dataInicio, dataFim, projetoId),
+        PerfilUsuario.AdminGeral => new FiltroDashboard(null, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId),
+        PerfilUsuario.Gestor or PerfilUsuario.Colaborador => new FiltroDashboard(null, tenantContext.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId),
+        _ => new FiltroDashboard(tenantContext.OrganizacaoId, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId),
     };
 }

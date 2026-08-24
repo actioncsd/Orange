@@ -4,6 +4,7 @@ using ActionOrange.Application.Services;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
+using ActionOrange.Domain.ValueObjects;
 using Moq;
 using Xunit;
 
@@ -21,7 +22,9 @@ public class AuthServiceTests
         _tokenGeneratorMock.Object, TestMapper.Create());
 
     private Organizacao CriarOrganizacao() => Organizacao.Create(
-        "11444777000161", "Action", "Action Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321", 10m);
+        "11444777000161",
+        EnderecoContato.Create("Action", "Action Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321"),
+        10m);
 
     [Fact]
     public async Task LoginAsync_WithValidCredentials_ShouldReturnToken()

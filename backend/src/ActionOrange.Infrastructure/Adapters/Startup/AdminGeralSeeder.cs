@@ -1,6 +1,7 @@
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
+using ActionOrange.Domain.ValueObjects;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -23,25 +24,41 @@ public static class AdminGeralSeeder
         if (jaExisteAdminGeral)
             return;
 
-        var email = configuration["Bootstrap:AdminGeralEmail"] ?? "admingeral@actionorange.local";
-        var senha = configuration["Bootstrap:AdminGeralSenha"] ?? "TrocarSenha@123";
+        var email = configuration["Bootstrap:AdminGeralEmail"] ?? "rafael.nogueira@orange.com";
+        var senhaAdminGeral = configuration["Bootstrap:AdminGeralSenha"] ?? "OrangeSenha@123";
 
         var organizacao = await context.Organizacoes.FirstOrDefaultAsync(cancellationToken);
         if (organizacao is null)
         {
-            organizacao = Organizacao.Create(
-                "11.444.777/0001-61", "Organização Raiz", "Organização Raiz (Sistema)",
-                "N/A", "N/A", "N/A", "00000-000", "SP", email, "00000000000", 0);
+            var dados = EnderecoContato.Create(
+                "Organização Raiz", "Organização Raiz (Sistema)", "N/A", "N/A", "N/A",
+                "00000-000", "SP", email, "00000000000");
+
+            organizacao = Organizacao.Create("11.444.777/0001-61", dados, 0);
 
             await context.Organizacoes.AddAsync(organizacao, cancellationToken);
         }
 
-        var usuario = Usuario.Create(organizacao.Id, null, "Administrador Geral", email, passwordHasher.Hash(senha), PerfilUsuario.AdminGeral);
-        await context.Usuarios.AddAsync(usuario, cancellationToken);
+        var adminGeral = Usuario.Create(
+            organizacao.Id, null, "Rafael Nogueira", email, passwordHasher.Hash(senhaAdminGeral), PerfilUsuario.AdminGeral);
+        await context.Usuarios.AddAsync(adminGeral, cancellationToken);
+
+        var administrador = Usuario.Create(
+            organizacao.Id, null, "Camila Duarte", "camila.duarte@orange.com", passwordHasher.Hash("OrangeSenha@123"), PerfilUsuario.Administrador);
+        await context.Usuarios.AddAsync(administrador, cancellationToken);
+
+        var parceiroColaborador = Parceiro.Create(
+            organizacao.Id, "Bruno Ferreira", "529.982.247-25", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor, 0);
+        await context.Parceiros.AddAsync(parceiroColaborador, cancellationToken);
+
+        var colaborador = Usuario.Create(
+            organizacao.Id, parceiroColaborador.Id, "Bruno Ferreira", "bruno.ferreira@orange.com", passwordHasher.Hash("OrangeSenha@123"), PerfilUsuario.Colaborador);
+        await context.Usuarios.AddAsync(colaborador, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
 
         logger.LogWarning(
-            "AdminGeral inicial criado. Email: {Email} — troque a senha padrão imediatamente após o primeiro login.", email);
+            "Usuários iniciais criados. AdminGeral: {AdminGeralEmail} | Administrador: camila.duarte@orange.com | Colaborador: bruno.ferreira@orange.com — troque as senhas padrão imediatamente após o primeiro login.",
+            email);
     }
 }

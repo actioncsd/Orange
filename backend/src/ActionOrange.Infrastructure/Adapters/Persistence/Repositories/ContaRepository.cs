@@ -22,21 +22,21 @@ public class ContaRepository(AppDbContext context) : IContaRepository
     public async Task<Conta?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Contas.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<Conta>> SearchAsync(Guid? organizacaoId, string? busca, bool? ativo, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Conta>> SearchAsync(FiltroConta filtro, CancellationToken cancellationToken = default)
     {
         var query = context.Contas.AsNoTracking().AsQueryable();
 
-        if (organizacaoId is not null)
-            query = query.Where(x => x.OrganizacaoId == organizacaoId);
+        if (filtro.OrganizacaoId is not null)
+            query = query.Where(x => x.OrganizacaoId == filtro.OrganizacaoId);
 
-        if (!string.IsNullOrWhiteSpace(busca))
+        if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
-            var termo = busca.Trim().ToLower();
+            var termo = filtro.Busca.Trim().ToLower();
             query = query.Where(x => x.Nome.ToLower().Contains(termo) || x.RazaoSocial.ToLower().Contains(termo));
         }
 
-        if (ativo is not null)
-            query = query.Where(x => x.Ativo == ativo);
+        if (filtro.Ativo is not null)
+            query = query.Where(x => x.Ativo == filtro.Ativo);
 
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }

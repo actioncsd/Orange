@@ -1,5 +1,6 @@
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
+using ActionOrange.Application.Queries;
 
 namespace ActionOrange.Application.Ports.Inbound;
 
@@ -13,7 +14,7 @@ public interface IProjetoService
 
     Task<ProjetoDto> InativarAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<ProjetoDto>> SearchAsync(Guid? contaId, string? busca, bool? ativo, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ProjetoDto>> SearchAsync(BuscarProjetosQuery query, CancellationToken cancellationToken = default);
 
     Task<PlanejamentoProjetoDto> CreatePlanejamentoAsync(Guid projetoId, CriarPlanejamentoCommand comando, CancellationToken cancellationToken = default);
 

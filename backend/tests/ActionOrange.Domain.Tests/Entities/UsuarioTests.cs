@@ -16,13 +16,6 @@ public class UsuarioTests
         Assert.Null(usuario.ParceiroId);
     }
 
-    [Fact]
-    public void Create_ColaboradorSemParceiro_ShouldThrowDomainException()
-    {
-        Assert.Throws<DomainException>(() =>
-            Usuario.Create(Guid.NewGuid(), null, "Consultor", "consultor@action.com", "hash", PerfilUsuario.Colaborador));
-    }
-
     [Theory]
     [InlineData("email-invalido")]
     [InlineData("")]
@@ -49,14 +42,6 @@ public class UsuarioTests
         usuario.Inativar();
 
         Assert.False(usuario.Ativo);
-    }
-
-    [Fact]
-    public void Update_ToColaboradorSemParceiro_ShouldThrowDomainException()
-    {
-        var usuario = Usuario.Create(Guid.NewGuid(), null, "Admin", "admin@action.com", "hash", PerfilUsuario.Administrador);
-
-        Assert.Throws<DomainException>(() => usuario.Update(null, "Admin", PerfilUsuario.Colaborador));
     }
 
     [Fact]

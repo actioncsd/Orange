@@ -1,5 +1,6 @@
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
+using ActionOrange.Application.Queries;
 
 namespace ActionOrange.Application.Ports.Inbound;
 
@@ -13,5 +14,5 @@ public interface IContaService
 
     Task<ContaDto> InativarAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<ContaDto>> SearchAsync(string? busca, bool? ativo, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ContaDto>> SearchAsync(BuscaAtivoQuery query, CancellationToken cancellationToken = default);
 }

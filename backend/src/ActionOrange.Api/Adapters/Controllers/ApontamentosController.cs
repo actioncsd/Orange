@@ -1,6 +1,8 @@
+using ActionOrange.Api.Adapters.Controllers.Requests;
 using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,16 +15,14 @@ namespace ActionOrange.Api.Adapters.Controllers;
 public class ApontamentosController(IApontamentoService apontamentoService) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] Guid? parceiroId, [FromQuery] Guid? projetoId,
-        [FromQuery] DateOnly? dataInicio, [FromQuery] DateOnly? dataFim, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] ApontamentosQuery query, CancellationToken cancellationToken)
     {
-        if (User.EhParceiro())
-            parceiroId = User.ParceiroId();
+        var parceiroId = User.EhParceiro() ? User.ParceiroId() : query.ParceiroId;
 
         try
         {
-            return Ok(await apontamentoService.ListAsync(parceiroId, projetoId, dataInicio, dataFim, cancellationToken));
+            var consulta = new ListarApontamentosQuery(parceiroId, query.ProjetoId, query.DataInicio, query.DataFim);
+            return Ok(await apontamentoService.ListAsync(consulta, cancellationToken));
         }
         catch (DomainException ex)
         {
