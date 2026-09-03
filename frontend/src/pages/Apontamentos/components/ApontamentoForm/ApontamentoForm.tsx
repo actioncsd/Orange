@@ -14,6 +14,16 @@ export interface ApontamentoFormValues {
   horasAlocadas: number;
 }
 
+function ConverterHorasDecimal(horas: string): number | null {
+  if (!horas) return null;
+
+  const [hora, minuto] = horas.split(':').map(Number);
+
+  if (Number.isNaN(hora) || Number.isNaN(minuto)) return null;
+
+  return Number((hora + minuto / 60).toFixed(2));
+}
+
 interface ApontamentoFormProps {
   parceiros: Parceiro[];
   projetos: Projeto[];
@@ -33,6 +43,8 @@ export function ApontamentoForm({
   const [descricaoAtividade, setDescricaoAtividade] = useState('');
   const [horasAlocadas, setHorasAlocadas] = useState('');
 
+  const horasAlocadasDecimal = ConverterHorasDecimal(horasAlocadas);
+
   function handleParceiroChange(id: string) {
     setParceiroId(id);
     setProjetoId('');
@@ -48,14 +60,14 @@ export function ApontamentoForm({
     event.preventDefault();
 
     const parceiro = parceiroFixo ?? parceiroId;
-    if (!parceiro || !projetoId || !descricaoAtividade.trim() || !horasAlocadas) return;
+    if (!parceiro || !projetoId || !descricaoAtividade.trim() || !horasAlocadas || horasAlocadasDecimal === null) return;
 
     onSubmit({
       parceiroId: parceiro,
       dataApontamento,
       projetoId,
       descricaoAtividade: descricaoAtividade.trim(),
-      horasAlocadas: Number(horasAlocadas),
+      horasAlocadas: horasAlocadasDecimal,
     });
 
     setDescricaoAtividade('');
@@ -121,17 +133,30 @@ export function ApontamentoForm({
           <input
             className="form-control"
             aria-label="Horas alocadas"
-            type="number"
-            min="0.5"
-            step="0.5"
+            type="time"
+            step="900"
             value={horasAlocadas}
             onChange={(e) => setHorasAlocadas(e.target.value)}
             required
           />
+
           {resumoPreview && !resumoPreview.completo && resumoPreview.mensagem && (
             <div className="form-text text-warning">{resumoPreview.mensagem}</div>
           )}
         </div>
+
+        <div>
+          <label className="form-label">Horas em decimal</label>
+          <input
+            className="form-control"
+            aria-label="Horas em decimal"
+            type="number"
+            step="0.01"
+            value={horasAlocadasDecimal ?? ''}
+            readOnly
+          />
+        </div>
+
       </div>
       <div className="mt-3">
         <Button type="submit" disabled={salvando}>{salvando ? 'Registrando...' : 'Apontar'}</Button>

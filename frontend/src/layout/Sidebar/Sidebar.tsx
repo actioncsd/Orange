@@ -21,7 +21,7 @@ const ITENS: NavItem[] = [
   { to: '/contas', label: 'Contas', Icon: FiBriefcase, perfis: ['AdminGeral', 'Administrador'] },
   { to: '/organizacao', label: 'Organização', Icon: FiHome, perfis: ['AdminGeral', 'Administrador'] },
   { to: '/usuarios', label: 'Usuários', Icon: FiLock, perfis: ['AdminGeral', 'Administrador'] },
-  { to: '/vinculos', label: 'Vínculos', Icon: FiLink, perfis: ['AdminGeral'] },
+  { to: '/vinculos', label: 'Vínculos', Icon: FiLink, perfis: ['Gestor'] },
 ];
 
 export function Sidebar({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
