@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<PlanejamentoProjeto> PlanejamentosProjeto => Set<PlanejamentoProjeto>();
     public DbSet<ApontamentoProjeto> ApontamentosProjeto => Set<ApontamentoProjeto>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<ConviteParceiro> ConvitesParceiro => Set<ConviteParceiro>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
