@@ -34,6 +34,9 @@ describe('Apontamentos page', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(parceirosService.search).mockResolvedValue([parceiro]);
+
+    vi.mocked(parceirosService.listProjetosVinculados).mockResolvedValue([projeto]);
+
     vi.mocked(projetosService.search).mockResolvedValue([projeto]);
     vi.mocked(apontamentosService.listByParceiroEData).mockResolvedValue([]);
     vi.mocked(apontamentosService.resumoDia).mockResolvedValue({ horasTotais: 4, horasContratadas: 8, completo: false, mensagem: 'Completar 8 horas diárias' });
@@ -51,9 +54,9 @@ describe('Apontamentos page', () => {
     await userEvent.selectOptions(screen.getByLabelText('Consultor'), 'p1');
     await userEvent.selectOptions(screen.getByLabelText('Projeto'), 'proj1');
     await userEvent.type(screen.getByLabelText('Descrição da atividade'), 'Dev');
-    await userEvent.type(screen.getByLabelText('Horas alocadas'), '4');
+    await userEvent.type(screen.getByLabelText('Horas alocadas'), '04:00');
     await userEvent.click(screen.getByRole('button', { name: 'Apontar' }));
 
-    expect(await screen.findByText('Completar 8 horas diárias')).toBeInTheDocument();
+    expect(screen.getAllByText('Completar 8 horas diárias')).toHaveLength(2);
   });
 });
