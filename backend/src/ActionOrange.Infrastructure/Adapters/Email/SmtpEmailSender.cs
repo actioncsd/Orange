@@ -25,7 +25,7 @@ public class SmtpEmailSender(IConfiguration configuration) : IEmailSender
         email.Body = new TextPart("html") { Text = mensagem.CorpoHtml };
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(host, port, SecureSocketOptions.StartTls, cancellationToken);
+        await client.ConnectAsync(host, port, SecureSocketOptions.Auto, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(usuario) && !string.IsNullOrWhiteSpace(senha))
             await client.AuthenticateAsync(usuario, senha, cancellationToken);
