@@ -1,4 +1,5 @@
 using ActionOrange.Application.Ports.Outbound;
+using ActionOrange.Infrastructure.Adapters.Emailing;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 using ActionOrange.Infrastructure.Adapters.Security;
@@ -24,10 +25,13 @@ public static class DependencyInjection
         services.AddScoped<IApontamentoProjetoRepository, ApontamentoProjetoRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<IConviteParceiroRepository, ConviteParceiroRepository>();
 
         services.AddSingleton<IDateProvider, SystemDateProvider>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
         services.AddScoped<ITokenGenerator, JwtTokenGenerator>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
 
         return services;
     }

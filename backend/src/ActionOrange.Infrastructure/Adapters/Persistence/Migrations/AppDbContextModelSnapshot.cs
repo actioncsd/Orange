@@ -135,6 +135,56 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.ToTable("contas", (string)null);
                 });
 
+            modelBuilder.Entity("ActionOrange.Domain.Entities.ConviteParceiro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DataEnvio")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DataExpiracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("OrganizacaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ParceiroId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjetoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacaoId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("ProjetoId", "Email");
+
+                    b.ToTable("convites_parceiro", (string)null);
+                });
+
             modelBuilder.Entity("ActionOrange.Domain.Entities.Organizacao", b =>
                 {
                     b.Property<Guid>("Id")

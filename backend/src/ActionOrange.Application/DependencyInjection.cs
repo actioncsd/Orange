@@ -1,17 +1,21 @@
+using ActionOrange.Application.Abstractions;
 using ActionOrange.Application.Mapping;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Services;
 using FluentValidation;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ActionOrange.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplication(this IServiceCollection services)
+    public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddAutoMapper(cfg => cfg.AddProfile<MappingProfile>());
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+
+        services.Configure<ConviteParceiroOptions>(configuration.GetSection(ConviteParceiroOptions.SectionName));
 
         services.AddScoped<IOrganizacaoService, OrganizacaoService>();
         services.AddScoped<IContaService, ContaService>();
@@ -22,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IRelatorioService, RelatorioService>();
+        services.AddScoped<IConviteParceiroService, ConviteParceiroService>();
 
         return services;
     }
