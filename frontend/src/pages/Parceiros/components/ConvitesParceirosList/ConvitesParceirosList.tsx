@@ -1,6 +1,9 @@
 import { FiRefreshCw } from 'react-icons/fi';
 
-export type StatusConvite = 'Pendente' | 'Cadastro Concluído';
+export type StatusConvite =
+  | 'Pendente'
+  | 'Expirado'
+  | 'Cadastro Concluído';
 
 export interface ConviteParceiro {
   id: string;
@@ -56,7 +59,9 @@ export function ConvitesParceirosList({
                   className={`badge ${
                     convite.status === 'Pendente'
                       ? 'text-bg-warning'
-                      : 'text-bg-success'
+                      : convite.status === 'Expirado'
+                        ? 'text-bg-danger'
+                        : 'text-bg-success'
                   }`}
                 >
                   {convite.status}
@@ -64,7 +69,8 @@ export function ConvitesParceirosList({
               </td>
 
               <td className="text-end">
-                {convite.status === 'Pendente' && (
+                {(convite.status === 'Pendente' ||
+                  convite.status === 'Expirado') && (
                   <button
                     type="button"
                     className="btn btn-sm btn-outline-secondary"
