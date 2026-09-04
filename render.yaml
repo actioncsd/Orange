@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: action-orange-mailpit
+    runtime: image
+    plan: starter
+    region: oregon # ajuste para a MESMA região do seu backend/Postgres no Render — rede privada só funciona entre serviços da mesma região
+    image:
+      url: docker.io/axllent/mailpit:latest
+    envVars:
+      # Faz a UI web do Mailpit escutar na porta que o Render espera para tráfego HTTP público (padrão 10000)
+      - key: MP_UI_BIND_ADDR
+        value: "0.0.0.0:10000"
+      # Exige usuário/senha para abrir a interface web (formato "usuario:senha").
+      # sync: false = o Render pede esse valor na hora de criar o Blueprint e o guarda fora do
+      # arquivo — nunca fica em texto plano aqui, nem versionado no Git.
+      - key: MP_UI_AUTH
+        sync: false
+    healthCheckPath: /
