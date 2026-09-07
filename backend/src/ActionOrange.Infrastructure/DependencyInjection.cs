@@ -31,7 +31,19 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
         services.AddScoped<ITokenGenerator, JwtTokenGenerator>();
-        services.AddScoped<IEmailSender, SmtpEmailSender>();
+
+        // Quando 'Brevo:ApiKey' está configurada, o envio de e-mail usa a API HTTP do Brevo
+        // (contorna bloqueios de porta SMTP em hosts como o Render). Sem essa chave, cai no SMTP
+        // tradicional (MailKit) — usado localmente com o Mailpit, sem nenhuma configuração extra.
+        if (!string.IsNullOrWhiteSpace(configuration["Brevo:ApiKey"]))
+        {
+            services.AddHttpClient<IEmailSender, BrevoEmailSender>(client =>
+                client.BaseAddress = new Uri("https://api.brevo.com/"));
+        }
+        else
+        {
+            services.AddScoped<IEmailSender, SmtpEmailSender>();
+        }
 
         return services;
     }
