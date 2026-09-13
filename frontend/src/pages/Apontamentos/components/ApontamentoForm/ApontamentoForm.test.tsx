@@ -11,8 +11,19 @@ const parceiros: Parceiro[] = [
 
 const projetos: Projeto[] = [
   {
-    id: 'proj1', contaId: 'c1', codigoProjeto: 'P001', nome: 'Projeto X', descricao: '',
-    gerenteResponsavelId: 'g1', tipoProjeto: 'Ams', custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
+    id: 'proj1',
+    organizacaoId: 'o1',
+    contaId: 'c1',
+    codigoProjeto: 'P001',
+    nome: 'Projeto X',
+    descricao: '',
+    gerenteResponsavelId: 'g1',
+    tipoProjeto: 'Ams',
+    custoComercialPlanejado: 1000,
+    valorVenda: 2000,
+    impostos: 100,
+    margemPlanejada: 900,
+    ativo: true,
   },
 ];
 

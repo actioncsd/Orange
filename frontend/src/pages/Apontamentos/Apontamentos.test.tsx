@@ -15,8 +15,19 @@ vi.mock('../../shared/services/apontamentosService');
 
 const parceiro = { id: 'p1', organizacaoId: 'o1', nome: 'Fulano', cpf: '111.111.111-11', tipoContrato: 'CltPj8Horas' as const, funcao: 'Desenvolvedor' as const, custoHora: 50, ativo: true };
 const projeto = {
-  id: 'proj1', contaId: 'c1', codigoProjeto: 'P001', nome: 'Projeto X', descricao: '',
-  gerenteResponsavelId: 'g1', tipoProjeto: 'Ams' as const, custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
+  id: 'proj1',
+  organizacaoId: 'o1',
+  contaId: 'c1',
+  codigoProjeto: 'P001',
+  nome: 'Projeto X',
+  descricao: '',
+  gerenteResponsavelId: 'g1',
+  tipoProjeto: 'Ams' as const,
+  custoComercialPlanejado: 1000,
+  valorVenda: 2000,
+  impostos: 100,
+  margemPlanejada: 900,
+  ativo: true,
 };
 
 function renderComoAdministrador() {

@@ -22,7 +22,13 @@ function renderComRota() {
 
 describe('ProtectedRoute', () => {
   it('should redirect to login when not authenticated', () => {
-    vi.mocked(useAuth).mockReturnValue({ usuario: null, isAuthenticated: false, login: vi.fn(), logout: vi.fn() });
+    vi.mocked(useAuth).mockReturnValue({
+      usuario: null,
+      isAuthenticated: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      autenticarComResultado: vi.fn(),
+    });
 
     renderComRota();
 
@@ -35,6 +41,7 @@ describe('ProtectedRoute', () => {
       isAuthenticated: true,
       login: vi.fn(),
       logout: vi.fn(),
+      autenticarComResultado: vi.fn(),
     });
 
     renderComRota();
@@ -48,6 +55,7 @@ describe('ProtectedRoute', () => {
       isAuthenticated: true,
       login: vi.fn(),
       logout: vi.fn(),
+      autenticarComResultado: vi.fn(),
     });
 
     renderComRota();
