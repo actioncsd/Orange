@@ -153,7 +153,7 @@ export function ApontamentoForm({
             type="number"
             step="0.01"
             value={horasAlocadasDecimal ?? ''}
-            readOnly
+            disabled
           />
         </div>
 
