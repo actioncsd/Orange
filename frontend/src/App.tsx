@@ -1,3 +1,4 @@
+import { CadastroParceiro } from './pages/CadastroParceiro/CadastroParceiro';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './shared/context/AuthContext';
 import { ThemeProvider } from './shared/context/ThemeContext';
@@ -27,6 +28,7 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/registrar" element={<Registrar />} />
+              <Route path="/cadastro-parceiro" element={<CadastroParceiro />} />
 
               <Route element={<ProtectedRoute perfisPermitidos={[...TODOS_OS_PERFIS]} />}>
                 <Route element={<AppLayout />}>
