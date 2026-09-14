@@ -8,15 +8,12 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 public class PlanejamentoProjetoRepository(AppDbContext context) : IPlanejamentoProjetoRepository
 {
     public async Task AddAsync(PlanejamentoProjeto planejamento, CancellationToken cancellationToken = default)
-    {
-        await context.PlanejamentosProjeto.AddAsync(planejamento, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        => await context.PlanejamentosProjeto.AddAsync(planejamento, cancellationToken);
 
-    public async Task UpdateAsync(PlanejamentoProjeto planejamento, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(PlanejamentoProjeto planejamento, CancellationToken cancellationToken = default)
     {
         context.PlanejamentosProjeto.Update(planejamento);
-        await context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task<PlanejamentoProjeto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

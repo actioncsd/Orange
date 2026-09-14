@@ -34,13 +34,29 @@ public class DashboardServiceTests
     }
 
     [Fact]
-    public async Task ObterAsync_QuandoAdminGeral_ShouldContarTodasAsOrganizacoes()
+    public async Task ObterAsync_QuandoAdminGeral_ShouldFicarRestritoAPropriaOrganizacao()
     {
         var tenant = new FakeTenantContext(OrganizacaoId, perfil: PerfilUsuario.AdminGeral);
 
         await new DashboardService(_repositoryMock.Object, tenant).ObterAsync(Consulta);
 
-        _repositoryMock.Verify(r => r.ContarProjetosAtivosAsync(null, It.IsAny<CancellationToken>()), Times.Once);
-        _repositoryMock.Verify(r => r.ContarParceirosAtivosAsync(null, It.IsAny<CancellationToken>()), Times.Once);
+        _repositoryMock.Verify(r => r.ObterFatosAsync(It.Is<FiltroDashboard>(f => f.OrganizacaoId == OrganizacaoId), It.IsAny<CancellationToken>()), Times.Once);
+        _repositoryMock.Verify(r => r.ContarProjetosAtivosAsync(OrganizacaoId, It.IsAny<CancellationToken>()), Times.Once);
+        _repositoryMock.Verify(r => r.ContarParceirosAtivosAsync(OrganizacaoId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(PerfilUsuario.Gestor)]
+    [InlineData(PerfilUsuario.Colaborador)]
+    public async Task ObterAsync_QuandoPerfilDeParceiro_ShouldIgnorarParceiroInformadoNaConsulta(PerfilUsuario perfil)
+    {
+        var proprioParceiroId = Guid.NewGuid();
+        var tenant = new FakeTenantContext(OrganizacaoId, proprioParceiroId, perfil);
+
+        await new DashboardService(_repositoryMock.Object, tenant).ObterAsync(Consulta with { ParceiroId = Guid.NewGuid() });
+
+        _repositoryMock.Verify(r => r.ObterFatosAsync(
+            It.Is<FiltroDashboard>(f => f.ParceiroId == proprioParceiroId && f.OrganizacaoId == OrganizacaoId),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 }

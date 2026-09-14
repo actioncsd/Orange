@@ -76,7 +76,16 @@ public class ProjetosController(IProjetoService projetoService) : ControllerBase
 
     [HttpGet("{projetoId:guid}/planejamentos")]
     public async Task<IActionResult> GetPlanejamentos(Guid projetoId, CancellationToken cancellationToken)
-        => Ok(await projetoService.ListPlanejamentosAsync(projetoId, cancellationToken));
+    {
+        try
+        {
+            return Ok(await projetoService.ListPlanejamentosAsync(projetoId, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
 
     [HttpPost("{projetoId:guid}/planejamentos")]
     [Authorize(Roles = "AdminGeral,Administrador")]

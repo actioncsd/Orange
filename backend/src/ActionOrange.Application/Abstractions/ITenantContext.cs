@@ -11,10 +11,12 @@ public interface ITenantContext
 
     bool EhAdminGeral { get; }
 
+    /// <summary>
+    /// Garante que o recurso pertence à organização do usuário. Não há exceção para o AdminGeral: dados de tenant
+    /// só são acessíveis dentro da própria organização (a gestão da plataforma trata apenas de organizações).
+    /// </summary>
     void GarantirAcessoAOrganizacao(Guid organizacaoIdDoRecurso)
     {
-        if (EhAdminGeral) return;
-
         if (organizacaoIdDoRecurso != OrganizacaoId)
             throw new DomainException("Recurso não encontrado.");
     }

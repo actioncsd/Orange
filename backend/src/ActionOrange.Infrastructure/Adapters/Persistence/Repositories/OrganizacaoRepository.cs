@@ -9,10 +9,7 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 public class OrganizacaoRepository(AppDbContext context) : IOrganizacaoRepository
 {
     public async Task AddAsync(Organizacao organizacao, CancellationToken cancellationToken = default)
-    {
-        await context.Organizacoes.AddAsync(organizacao, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        => await context.Organizacoes.AddAsync(organizacao, cancellationToken);
 
     public async Task<Organizacao?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Organizacoes.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -23,10 +20,10 @@ public class OrganizacaoRepository(AppDbContext context) : IOrganizacaoRepositor
         return await context.Organizacoes.AnyAsync(x => x.Cnpj == valorCnpj, cancellationToken);
     }
 
-    public async Task UpdateAsync(Organizacao organizacao, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(Organizacao organizacao, CancellationToken cancellationToken = default)
     {
         context.Organizacoes.Update(organizacao);
-        await context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task<IReadOnlyList<Organizacao>> GetAllAsync(CancellationToken cancellationToken = default)

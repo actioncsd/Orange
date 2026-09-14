@@ -11,22 +11,20 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 public class ConviteParceiroRepository(AppDbContext context) : IConviteParceiroRepository
 {
     public async Task AddAsync(ConviteParceiro convite, CancellationToken cancellationToken = default)
-    {
-        await context.ConvitesParceiro.AddAsync(convite, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        => await context.ConvitesParceiro.AddAsync(convite, cancellationToken);
 
-    public async Task UpdateAsync(ConviteParceiro convite, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(ConviteParceiro convite, CancellationToken cancellationToken = default)
     {
         context.ConvitesParceiro.Update(convite);
-        await context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task<ConviteParceiro?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.ConvitesParceiro.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    // Ignora o filtro de tenant: o convite é localizado pelo token em requisições anônimas.
     public async Task<ConviteParceiro?> GetByTokenAsync(string token, CancellationToken cancellationToken = default)
-        => await context.ConvitesParceiro.FirstOrDefaultAsync(x => x.Token == token, cancellationToken);
+        => await context.ConvitesParceiro.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Token == token, cancellationToken);
 
     public async Task<bool> ExisteConvitePendenteAsync(Guid projetoId, string email, CancellationToken cancellationToken = default)
     {

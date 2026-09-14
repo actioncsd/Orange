@@ -15,13 +15,12 @@ public class RelatorioService(
 {
     public async Task<RelatorioProjetoDto> ObterRelatorioProjetoAsync(ObterRelatorioProjetoQuery query, CancellationToken cancellationToken = default)
     {
-        var projeto = await projetoRepository.GetByIdEntreOrganizacoesAsync(query.ProjetoId, cancellationToken)
+        var projeto = await projetoRepository.GetByIdAsync(query.ProjetoId, cancellationToken)
             ?? throw new DomainException($"Projeto com id '{query.ProjetoId}' não encontrado.");
 
-        if (!tenantContext.EhAdminGeral)
-            tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
+        tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
 
-        var filtro = new FiltroDashboard(null, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
+        var filtro = new FiltroDashboard(tenantContext.OrganizacaoId, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
         var fatos = await dashboardRepository.ObterFatosAsync(filtro, cancellationToken);
 
         var detalhamento = fatos
@@ -42,13 +41,12 @@ public class RelatorioService(
 
     public async Task<RelatorioParceiroDto> ObterRelatorioParceiroAsync(ObterRelatorioParceiroQuery query, CancellationToken cancellationToken = default)
     {
-        var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(query.ParceiroId, cancellationToken)
+        var parceiro = await parceiroRepository.GetByIdAsync(query.ParceiroId, cancellationToken)
             ?? throw new DomainException($"Parceiro com id '{query.ParceiroId}' não encontrado.");
 
-        if (!tenantContext.EhAdminGeral)
-            tenantContext.GarantirAcessoAOrganizacao(parceiro.OrganizacaoId);
+        tenantContext.GarantirAcessoAOrganizacao(parceiro.OrganizacaoId);
 
-        var filtro = new FiltroDashboard(null, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
+        var filtro = new FiltroDashboard(tenantContext.OrganizacaoId, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
         var fatos = await dashboardRepository.ObterFatosAsync(filtro, cancellationToken);
 
         var detalhamento = fatos

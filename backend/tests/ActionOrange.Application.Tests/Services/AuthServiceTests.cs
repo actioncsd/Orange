@@ -18,13 +18,6 @@ public class AuthServiceTests
     private readonly Mock<ITokenGenerator> _tokenGeneratorMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
 
-    public AuthServiceTests()
-    {
-        _unitOfWorkMock
-            .Setup(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()))
-            .Returns((Func<Task<bool>> operacao, CancellationToken _) => operacao());
-    }
-
     private AuthService CriarService() => new(
         _usuarioRepositoryMock.Object, _organizacaoRepositoryMock.Object, _passwordHasherMock.Object,
         _tokenGeneratorMock.Object, _unitOfWorkMock.Object, TestMapper.Create());
@@ -76,7 +69,7 @@ public class AuthServiceTests
 
         Assert.Equal("Administrador", resultado.Administrador.Perfil);
         Assert.Equal(resultado.Organizacao.Id, resultado.Administrador.OrganizacaoId);
-        _unitOfWorkMock.Verify(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
         _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Once);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Once);
     }

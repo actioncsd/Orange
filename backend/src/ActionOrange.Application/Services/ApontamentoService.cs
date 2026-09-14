@@ -17,6 +17,7 @@ public class ApontamentoService(
     IProjetoRepository projetoRepository,
     IPlanejamentoProjetoRepository planejamentoRepository,
     IDateProvider dateProvider,
+    IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IMapper mapper) : IApontamentoService
 {
@@ -27,11 +28,10 @@ public class ApontamentoService(
         if (parceiro.EhAdministrativo)
             throw new DomainException("Parceiros com função Administrativo não precisam apontar horas.");
 
-        var projeto = await projetoRepository.GetByIdEntreOrganizacoesAsync(comando.ProjetoId, cancellationToken)
+        var projeto = await projetoRepository.GetByIdAsync(comando.ProjetoId, cancellationToken)
             ?? throw new DomainException($"Projeto com id '{comando.ProjetoId}' não encontrado.");
 
-        if (tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Administrador)
-            tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
+        tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
 
         var vinculo = await planejamentoRepository.GetVinculoAtivoAsync(projeto.Id, parceiro.Id, cancellationToken)
             ?? throw new DomainException("Parceiro não possui vínculo ativo com este projeto.");
@@ -40,6 +40,7 @@ public class ApontamentoService(
             vinculo.OrganizacaoId, parceiro.Id, comando.DataApontamento, projeto.Id, comando.DescricaoAtividade, comando.HorasAlocadas, dateProvider.Today());
 
         await apontamentoRepository.AddAsync(apontamento, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ApontamentoProjetoDto>(apontamento);
     }
@@ -55,10 +56,7 @@ public class ApontamentoService(
         if (query.ParceiroId is not null)
             await ObterParceiroNoEscopoAsync(query.ParceiroId.Value, cancellationToken);
 
-        // O próprio parceiro vê todos os seus apontamentos; a gestão fica restrita à própria organização.
-        Guid? organizacaoId = tenantContext.EhAdminGeral || ehPerfilParceiro ? null : tenantContext.OrganizacaoId;
-
-        var filtro = mapper.Map<FiltroApontamento>(query) with { OrganizacaoId = organizacaoId };
+        var filtro = mapper.Map<FiltroApontamento>(query) with { OrganizacaoId = tenantContext.OrganizacaoId };
         var apontamentos = await apontamentoRepository.GetByFiltrosAsync(filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<ApontamentoProjetoDto>>(apontamentos);
     }

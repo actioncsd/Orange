@@ -10,15 +10,12 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 public class UsuarioRepository(AppDbContext context) : IUsuarioRepository
 {
     public async Task AddAsync(Usuario usuario, CancellationToken cancellationToken = default)
-    {
-        await context.Usuarios.AddAsync(usuario, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        => await context.Usuarios.AddAsync(usuario, cancellationToken);
 
-    public async Task UpdateAsync(Usuario usuario, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(Usuario usuario, CancellationToken cancellationToken = default)
     {
         context.Usuarios.Update(usuario);
-        await context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

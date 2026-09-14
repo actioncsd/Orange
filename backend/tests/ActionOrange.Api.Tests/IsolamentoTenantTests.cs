@@ -72,6 +72,65 @@ public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClass
     }
 
     [Fact]
+    public async Task RecursosDeProjetoDeOutraOrganizacao_ShouldFicarInacessiveis()
+    {
+        var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+
+        var gerenteA = await TestAuthHelper.CriarParceiroAsync(adminA, FuncaoGerente);
+        var consultorA = await TestAuthHelper.CriarParceiroAsync(adminA, FuncaoDesenvolvedor);
+        var projetoA = await TestAuthHelper.CriarProjetoAsync(adminA, gerenteA);
+        var vinculo = await TestAuthHelper.CriarVinculoAsync(adminA, projetoA, consultorA);
+        var planejamentoA = (await vinculo.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        (await adminA.PostAsJsonAsync("/api/apontamentos", new
+        {
+            parceiroId = consultorA,
+            dataApontamento = DateOnly.FromDateTime(DateTime.UtcNow),
+            projetoId = projetoA,
+            descricaoAtividade = "Atividade da organização A",
+            horasAlocadas = 4,
+        })).EnsureSuccessStatusCode();
+
+        var planejamentos = await adminB.GetAsync($"/api/projetos/{projetoA}/planejamentos");
+        var alterarPlanejamento = await adminB.PutAsJsonAsync($"/api/projetos/planejamentos/{planejamentoA}", new
+        {
+            quantidadeHorasParceiro = 1,
+            custoHoraParceiroEspecifico = (decimal?)null,
+        });
+        var inativarProjeto = await adminB.PatchAsync($"/api/projetos/{projetoA}/inativar", null);
+        var relatorio = await adminB.GetAsync($"/api/relatorios/projeto?projetoId={projetoA}");
+        var apontamentos = await adminB.GetFromJsonAsync<JsonElement>($"/api/apontamentos?projetoId={projetoA}");
+        var projetos = await adminB.GetFromJsonAsync<JsonElement>("/api/projetos");
+        var parceiros = await adminB.GetFromJsonAsync<JsonElement>("/api/parceiros");
+
+        Assert.Equal(HttpStatusCode.NotFound, planejamentos.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, alterarPlanejamento.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, inativarProjeto.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, relatorio.StatusCode);
+        Assert.Empty(apontamentos.EnumerateArray());
+        Assert.Empty(projetos.EnumerateArray());
+        Assert.Empty(parceiros.EnumerateArray());
+
+        var projetoContinuaAtivo = await adminA.GetFromJsonAsync<JsonElement>("/api/projetos");
+        Assert.True(Assert.Single(projetoContinuaAtivo.EnumerateArray()).GetProperty("ativo").GetBoolean());
+    }
+
+    [Fact]
+    public async Task CriarParceiro_ComCpfJaUsadoEmOutraOrganizacao_ShouldReturnBadRequest()
+    {
+        var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var cpf = TestAuthHelper.ProximoCpf();
+        var parceiro = new { nome = "Fulano", cpf, tipoContrato = 1, funcao = FuncaoDesenvolvedor, custoHora = 50 };
+
+        (await adminA.PostAsJsonAsync("/api/parceiros", parceiro)).EnsureSuccessStatusCode();
+        var response = await adminB.PostAsJsonAsync("/api/parceiros", parceiro);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task ListarApontamentos_ComoColaborador_ShouldIgnorarParceiroInformadoNaQuery()
     {
         var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());

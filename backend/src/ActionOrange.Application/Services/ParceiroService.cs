@@ -13,6 +13,7 @@ namespace ActionOrange.Application.Services;
 public class ParceiroService(
     IParceiroRepository parceiroRepository,
     IOrganizacaoRepository organizacaoRepository,
+    IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IMapper mapper) : IParceiroService
 {
@@ -21,8 +22,12 @@ public class ParceiroService(
         var organizacao = await organizacaoRepository.GetByIdAsync(tenantContext.OrganizacaoId, cancellationToken)
             ?? throw new DomainException("Organização não encontrada.");
 
+        if (await parceiroRepository.ExisteComCpfAsync(comando.Cpf, cancellationToken))
+            throw new DomainException("Já existe um parceiro cadastrado com este CPF.");
+
         var parceiro = Parceiro.Create(organizacao.Id, comando.Nome, comando.Cpf, comando.TipoContrato, comando.Funcao, comando.CustoHora);
         await parceiroRepository.AddAsync(parceiro, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ParceiroDto>(parceiro);
     }
@@ -33,6 +38,7 @@ public class ParceiroService(
 
         parceiro.Update(comando.Nome, comando.TipoContrato, comando.Funcao, comando.CustoHora);
         await parceiroRepository.UpdateAsync(parceiro, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ParceiroDto>(parceiro);
     }
@@ -43,6 +49,7 @@ public class ParceiroService(
 
         parceiro.Ativar();
         await parceiroRepository.UpdateAsync(parceiro, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ParceiroDto>(parceiro);
     }
@@ -53,15 +60,14 @@ public class ParceiroService(
 
         parceiro.Inativar();
         await parceiroRepository.UpdateAsync(parceiro, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ParceiroDto>(parceiro);
     }
 
     public async Task<IReadOnlyList<ParceiroDto>> SearchAsync(BuscaAtivoQuery query, CancellationToken cancellationToken = default)
     {
-        Guid? organizacaoId = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
-
-        var filtro = mapper.Map<FiltroParceiro>(query) with { OrganizacaoId = organizacaoId };
+        var filtro = mapper.Map<FiltroParceiro>(query) with { OrganizacaoId = tenantContext.OrganizacaoId };
         var parceiros = await parceiroRepository.SearchAsync(filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<ParceiroDto>>(parceiros);
     }

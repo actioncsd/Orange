@@ -10,20 +10,27 @@ using AutoMapper;
 
 namespace ActionOrange.Application.Services;
 
-public class OrganizacaoService(IOrganizacaoRepository repository, ITenantContext tenantContext, IMapper mapper) : IOrganizacaoService
+public class OrganizacaoService(
+    IOrganizacaoRepository repository,
+    IUnitOfWork unitOfWork,
+    ITenantContext tenantContext,
+    IMapper mapper) : IOrganizacaoService
 {
     public async Task<OrganizacaoDto> CreateAsync(CriarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
     {
         var organizacao = mapper.Map<Organizacao>(comando);
 
         await repository.AddAsync(organizacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<OrganizacaoDto>(organizacao);
     }
 
     public async Task<OrganizacaoDto> UpdateAsync(Guid id, AtualizarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
     {
-        tenantContext.GarantirAcessoAOrganizacao(id);
+        // Organização é um cadastro da plataforma (não um dado de tenant): o AdminGeral pode editar qualquer uma.
+        if (!tenantContext.EhAdminGeral)
+            tenantContext.GarantirAcessoAOrganizacao(id);
 
         var organizacao = await repository.GetByIdAsync(id, cancellationToken)
             ?? throw new DomainException("Organização não encontrada.");
@@ -35,6 +42,7 @@ public class OrganizacaoService(IOrganizacaoRepository repository, ITenantContex
         organizacao.Update(dados, comando.PercentualImposto);
 
         await repository.UpdateAsync(organizacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<OrganizacaoDto>(organizacao);
     }

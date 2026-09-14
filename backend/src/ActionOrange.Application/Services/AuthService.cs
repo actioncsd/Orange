@@ -51,12 +51,9 @@ public class AuthService(
         var administrador = Usuario.Create(
             organizacao.Id, null, comando.NomeAdministrador, emailAdministrador, passwordHasher.Hash(comando.Senha), PerfilUsuario.Administrador);
 
-        await unitOfWork.ExecutarEmTransacaoAsync(async () =>
-        {
-            await organizacaoRepository.AddAsync(organizacao, cancellationToken);
-            await usuarioRepository.AddAsync(administrador, cancellationToken);
-            return true;
-        }, cancellationToken);
+        await organizacaoRepository.AddAsync(organizacao, cancellationToken);
+        await usuarioRepository.AddAsync(administrador, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return new CadastroOrganizacaoResultDto(mapper.Map<OrganizacaoDto>(organizacao), mapper.Map<UsuarioDto>(administrador));
     }

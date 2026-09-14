@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using ActionOrange.Application.Abstractions;
+using ActionOrange.Domain.Abstractions;
 using ActionOrange.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,14 +17,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<ConviteParceiro> ConvitesParceiro => Set<ConviteParceiro>();
 
+    /// <summary>
+    /// Organização do usuário autenticado. Lida a cada consulta (o EF parametriza membros do DbContext nos filtros),
+    /// então requisições anônimas enxergam nenhum dado de tenant — fluxos anônimos precisam usar IgnoreQueryFilters.
+    /// </summary>
+    public Guid OrganizacaoIdAtual => tenantContext.OrganizacaoId;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
-        modelBuilder.Entity<Conta>().HasQueryFilter(x => x.OrganizacaoId == tenantContext.OrganizacaoId || tenantContext.EhAdminGeral);
-        modelBuilder.Entity<Parceiro>().HasQueryFilter(x => x.OrganizacaoId == tenantContext.OrganizacaoId || tenantContext.EhAdminGeral);
-        modelBuilder.Entity<Projeto>().HasQueryFilter(x => x.OrganizacaoId == tenantContext.OrganizacaoId || tenantContext.EhAdminGeral);
+        AplicarFiltroDeTenant(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
+    }
+
+    private void AplicarFiltroDeTenant(ModelBuilder modelBuilder)
+    {
+        var entidadesDeTenant = modelBuilder.Model.GetEntityTypes()
+            .Where(tipo => typeof(ITenantEntity).IsAssignableFrom(tipo.ClrType));
+
+        foreach (var entidade in entidadesDeTenant)
+        {
+            // e => e.OrganizacaoId == this.OrganizacaoIdAtual
+            var parametro = Expression.Parameter(entidade.ClrType, "e");
+            var filtro = Expression.Lambda(
+                Expression.Equal(
+                    Expression.Property(parametro, nameof(ITenantEntity.OrganizacaoId)),
+                    Expression.Property(Expression.Constant(this), nameof(OrganizacaoIdAtual))),
+                parametro);
+
+            modelBuilder.Entity(entidade.ClrType).HasQueryFilter(filtro);
+        }
     }
 }

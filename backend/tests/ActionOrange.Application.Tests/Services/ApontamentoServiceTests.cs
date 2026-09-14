@@ -20,10 +20,11 @@ public class ApontamentoServiceTests
     private readonly Mock<IProjetoRepository> _projetoRepositoryMock = new();
     private readonly Mock<IPlanejamentoProjetoRepository> _planejamentoRepositoryMock = new();
     private readonly Mock<IDateProvider> _dateProviderMock = new();
+    private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
 
     private ApontamentoService CriarService(PerfilUsuario perfil = PerfilUsuario.Administrador, Guid? parceiroId = null)
         => new(_apontamentoRepositoryMock.Object, _parceiroRepositoryMock.Object, _projetoRepositoryMock.Object,
-            _planejamentoRepositoryMock.Object, _dateProviderMock.Object,
+            _planejamentoRepositoryMock.Object, _dateProviderMock.Object, _unitOfWorkMock.Object,
             new FakeTenantContext(OrganizacaoId, parceiroId, perfil), TestMapper.Create());
 
     private static Parceiro CriarParceiro(FuncaoParceiro funcao = FuncaoParceiro.Desenvolvedor)
@@ -57,7 +58,7 @@ public class ApontamentoServiceTests
         var projeto = CriarProjeto();
 
         _parceiroRepositoryMock.Setup(r => r.GetByIdAsync(parceiro.Id, It.IsAny<CancellationToken>())).ReturnsAsync(parceiro);
-        _projetoRepositoryMock.Setup(r => r.GetByIdEntreOrganizacoesAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _projetoRepositoryMock.Setup(r => r.GetByIdAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _planejamentoRepositoryMock
             .Setup(r => r.GetVinculoAtivoAsync(projeto.Id, parceiro.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((PlanejamentoProjeto?)null);
@@ -77,7 +78,7 @@ public class ApontamentoServiceTests
         var projeto = CriarProjeto();
 
         _parceiroRepositoryMock.Setup(r => r.GetByIdAsync(parceiro.Id, It.IsAny<CancellationToken>())).ReturnsAsync(parceiro);
-        _projetoRepositoryMock.Setup(r => r.GetByIdEntreOrganizacoesAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _projetoRepositoryMock.Setup(r => r.GetByIdAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         ConfigurarVinculoAtivo(projeto, parceiro);
         _dateProviderMock.Setup(d => d.Today()).Returns(Hoje);
 
@@ -85,6 +86,7 @@ public class ApontamentoServiceTests
 
         Assert.Equal(4m, resultado.HorasAlocadas);
         _apontamentoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ApontamentoProjeto>(), It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -96,7 +98,7 @@ public class ApontamentoServiceTests
 
         _parceiroRepositoryMock.Setup(r => r.GetByIdAsync(parceiro.Id, It.IsAny<CancellationToken>())).ReturnsAsync(parceiro);
         _projetoRepositoryMock
-            .Setup(r => r.GetByIdEntreOrganizacoesAsync(projetoDeOutraOrganizacao.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetByIdAsync(projetoDeOutraOrganizacao.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(projetoDeOutraOrganizacao);
         _dateProviderMock.Setup(d => d.Today()).Returns(Hoje);
 
@@ -105,6 +107,7 @@ public class ApontamentoServiceTests
                 new CriarApontamentoCommand(parceiro.Id, Hoje, projetoDeOutraOrganizacao.Id, "Dev", 4m)));
 
         _apontamentoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ApontamentoProjeto>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

@@ -15,10 +15,8 @@ public class DashboardService(IDashboardRepository repository, ITenantContext te
 
         var fatos = await repository.ObterFatosAsync(filtro, cancellationToken);
 
-        // As contagens nunca podem extrapolar a organização do usuário (exceto para o AdminGeral).
-        Guid? organizacaoDasContagens = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
-        var projetosAtivos = await repository.ContarProjetosAtivosAsync(organizacaoDasContagens, cancellationToken);
-        var parceirosAtivos = await repository.ContarParceirosAtivosAsync(organizacaoDasContagens, cancellationToken);
+        var projetosAtivos = await repository.ContarProjetosAtivosAsync(tenantContext.OrganizacaoId, cancellationToken);
+        var parceirosAtivos = await repository.ContarParceirosAtivosAsync(tenantContext.OrganizacaoId, cancellationToken);
 
         var resumo = new ResumoDashboardDto(
             HorasNoPeriodo: fatos.Sum(f => f.HorasAlocadas),
@@ -47,10 +45,13 @@ public class DashboardService(IDashboardRepository repository, ITenantContext te
         return new DashboardDto(resumo, horasPorProjeto, horasPorDia, horasPorParceiro);
     }
 
-    private FiltroDashboard MontarFiltroDoPerfil(ObterDashboardQuery query) => tenantContext.Perfil switch
+    // Todos os perfis ficam restritos à própria organização; Gestor/Colaborador veem apenas os próprios apontamentos.
+    private FiltroDashboard MontarFiltroDoPerfil(ObterDashboardQuery query)
     {
-        PerfilUsuario.AdminGeral => new FiltroDashboard(null, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId),
-        PerfilUsuario.Gestor or PerfilUsuario.Colaborador => new FiltroDashboard(null, tenantContext.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId),
-        _ => new FiltroDashboard(tenantContext.OrganizacaoId, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId),
-    };
+        var parceiroId = tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Colaborador
+            ? tenantContext.ParceiroId ?? Guid.Empty
+            : query.ParceiroId;
+
+        return new FiltroDashboard(tenantContext.OrganizacaoId, parceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
+    }
 }

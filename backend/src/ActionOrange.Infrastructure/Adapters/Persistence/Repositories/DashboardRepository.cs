@@ -20,9 +20,9 @@ public class DashboardRepository(AppDbContext context) : IDashboardRepository
         if (filtro.ProjetoId is not null)
             apontamentos = apontamentos.Where(a => a.ProjetoId == filtro.ProjetoId);
 
-        var projetos = context.Projetos.IgnoreQueryFilters().AsNoTracking();
-        var parceiros = context.Parceiros.IgnoreQueryFilters().AsNoTracking();
-        var planejamentos = context.PlanejamentosProjeto.IgnoreQueryFilters().AsNoTracking();
+        var projetos = context.Projetos.AsNoTracking();
+        var parceiros = context.Parceiros.AsNoTracking();
+        var planejamentos = context.PlanejamentosProjeto.AsNoTracking();
 
         var query =
             from apontamento in apontamentos
@@ -50,7 +50,7 @@ public class DashboardRepository(AppDbContext context) : IDashboardRepository
 
     public async Task<int> ContarProjetosAtivosAsync(Guid? organizacaoId, CancellationToken cancellationToken = default)
     {
-        var query = context.Projetos.IgnoreQueryFilters().AsNoTracking().Where(x => x.Ativo);
+        var query = context.Projetos.AsNoTracking().Where(x => x.Ativo);
 
         if (organizacaoId is not null)
             query = query.Where(x => x.OrganizacaoId == organizacaoId);
@@ -60,7 +60,7 @@ public class DashboardRepository(AppDbContext context) : IDashboardRepository
 
     public async Task<int> ContarParceirosAtivosAsync(Guid? organizacaoId, CancellationToken cancellationToken = default)
     {
-        var query = context.Parceiros.IgnoreQueryFilters().AsNoTracking().Where(x => x.Ativo);
+        var query = context.Parceiros.AsNoTracking().Where(x => x.Ativo);
 
         if (organizacaoId is not null)
             query = query.Where(x => x.OrganizacaoId == organizacaoId);

@@ -8,21 +8,19 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 public class ProjetoRepository(AppDbContext context) : IProjetoRepository
 {
     public async Task AddAsync(Projeto projeto, CancellationToken cancellationToken = default)
-    {
-        await context.Projetos.AddAsync(projeto, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        => await context.Projetos.AddAsync(projeto, cancellationToken);
 
-    public async Task UpdateAsync(Projeto projeto, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(Projeto projeto, CancellationToken cancellationToken = default)
     {
         context.Projetos.Update(projeto);
-        await context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task<Projeto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Projetos.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-    public async Task<Projeto?> GetByIdEntreOrganizacoesAsync(Guid id, CancellationToken cancellationToken = default)
+    // Ignora o filtro de tenant: uso restrito ao fluxo anônimo do convite (validação/aceite por token).
+    public async Task<Projeto?> GetByIdParaConviteAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Projetos.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default)
@@ -51,7 +49,7 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
             .Where(v => v.ParceiroId == parceiroId && v.Ativo)
             .Select(v => v.ProjetoId);
 
-        var query = context.Projetos.IgnoreQueryFilters().AsNoTracking()
+        var query = context.Projetos.AsNoTracking()
             .Where(x => projetosVinculadosIds.Contains(x.Id) && x.Ativo);
 
         if (filtro.ContaId is not null)

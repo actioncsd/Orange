@@ -10,7 +10,7 @@ public interface IProjetoRepository
     Task UpdateAsync(Projeto projeto, CancellationToken cancellationToken = default);
     Task<Projeto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<Projeto?> GetByIdEntreOrganizacoesAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Projeto?> GetByIdParaConviteAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default);
 

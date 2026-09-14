@@ -49,6 +49,7 @@ public class ConviteParceiroService(
         var convite = ConviteParceiro.Create(projeto.OrganizacaoId, projeto.Id, email, secureTokenGenerator.Gerar(), agora, Validade());
 
         await conviteRepository.AddAsync(convite, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
         await EnviarEmailConviteAsync(convite, projeto, cancellationToken);
 
         return MontarDto(convite, projeto, agora);
@@ -57,12 +58,13 @@ public class ConviteParceiroService(
     public async Task<ConviteParceiroDto> ReenviarAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var convite = await ObterConviteDoTenantAsync(id, cancellationToken);
-        var projeto = await ObterProjetoDoConviteAsync(convite, cancellationToken);
+        var projeto = await ObterProjetoDoTenantAsync(convite.ProjetoId, cancellationToken);
 
         var agora = dateProvider.AgoraUtc();
         convite.Reenviar(secureTokenGenerator.Gerar(), agora, Validade());
 
         await conviteRepository.UpdateAsync(convite, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
         await EnviarEmailConviteAsync(convite, projeto, cancellationToken);
 
         return MontarDto(convite, projeto, agora);
@@ -70,8 +72,7 @@ public class ConviteParceiroService(
 
     public async Task<IReadOnlyList<ConviteParceiroDto>> ListAsync(BuscarConvitesQuery query, CancellationToken cancellationToken = default)
     {
-        Guid? organizacaoId = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
-        var convites = await conviteRepository.SearchAsync(new FiltroConvite(organizacaoId, query.ProjetoId), cancellationToken);
+        var convites = await conviteRepository.SearchAsync(new FiltroConvite(tenantContext.OrganizacaoId, query.ProjetoId), cancellationToken);
 
         var agora = dateProvider.AgoraUtc();
         var projetosEmCache = new Dictionary<Guid, Projeto>();
@@ -81,7 +82,7 @@ public class ConviteParceiroService(
         {
             if (!projetosEmCache.TryGetValue(convite.ProjetoId, out var projeto))
             {
-                projeto = await ObterProjetoDoConviteAsync(convite, cancellationToken);
+                projeto = await ObterProjetoDoTenantAsync(convite.ProjetoId, cancellationToken);
                 projetosEmCache[convite.ProjetoId] = projeto;
             }
 
@@ -118,6 +119,9 @@ public class ConviteParceiroService(
         if (await usuarioRepository.GetByEmailAsync(convite.Email.Value, cancellationToken) is not null)
             throw new DomainException("Já existe um usuário cadastrado com este e-mail.");
 
+        if (await parceiroRepository.ExisteComCpfAsync(comando.Cpf, cancellationToken))
+            throw new DomainException("Já existe um parceiro cadastrado com este CPF.");
+
         // Função, custo/hora e perfil não vêm do convidado: são definidos pela organização (o Administrador ajusta depois).
         var parceiro = Parceiro.Create(
             convite.OrganizacaoId, comando.Nome, comando.Cpf, comando.TipoContrato, FuncaoPadraoConvidado, CustoHoraPadraoConvidado);
@@ -131,14 +135,11 @@ public class ConviteParceiroService(
 
         convite.ConcluirCadastro(parceiro.Id);
 
-        await unitOfWork.ExecutarEmTransacaoAsync(async () =>
-        {
-            await parceiroRepository.AddAsync(parceiro, cancellationToken);
-            await usuarioRepository.AddAsync(usuario, cancellationToken);
-            await planejamentoRepository.AddAsync(planejamento, cancellationToken);
-            await conviteRepository.UpdateAsync(convite, cancellationToken);
-            return true;
-        }, cancellationToken);
+        await parceiroRepository.AddAsync(parceiro, cancellationToken);
+        await usuarioRepository.AddAsync(usuario, cancellationToken);
+        await planejamentoRepository.AddAsync(planejamento, cancellationToken);
+        await conviteRepository.UpdateAsync(convite, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         var tokenGerado = tokenGenerator.Generate(usuario);
         return new LoginResultDto(tokenGerado.Token, tokenGerado.ExpiraEm, mapper.Map<UsuarioDto>(usuario));
@@ -177,8 +178,9 @@ public class ConviteParceiroService(
         return projeto;
     }
 
+    // Fluxo anônimo (validação/aceite por token): não há organização autenticada para filtrar.
     private async Task<Projeto> ObterProjetoDoConviteAsync(ConviteParceiro convite, CancellationToken cancellationToken)
-        => await projetoRepository.GetByIdEntreOrganizacoesAsync(convite.ProjetoId, cancellationToken)
+        => await projetoRepository.GetByIdParaConviteAsync(convite.ProjetoId, cancellationToken)
             ?? throw new DomainException("Projeto do convite não encontrado.");
 
     private async Task<ConviteParceiro> ObterConviteDoTenantAsync(Guid id, CancellationToken cancellationToken)

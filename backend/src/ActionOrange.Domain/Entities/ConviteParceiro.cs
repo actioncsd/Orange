@@ -1,10 +1,11 @@
+using ActionOrange.Domain.Abstractions;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
 using ActionOrange.Domain.ValueObjects;
 
 namespace ActionOrange.Domain.Entities;
 
-public class ConviteParceiro
+public class ConviteParceiro : ITenantEntity
 {
     public Guid Id { get; private set; }
     public Guid OrganizacaoId { get; private set; }

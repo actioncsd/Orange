@@ -1,9 +1,10 @@
+using ActionOrange.Domain.Abstractions;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
 
 namespace ActionOrange.Domain.Entities;
 
-public class Projeto
+public class Projeto : ITenantEntity
 {
     public Guid Id { get; private set; }
     public Guid OrganizacaoId { get; private set; }

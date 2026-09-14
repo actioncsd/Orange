@@ -17,6 +17,7 @@ public class ProjetoService(
     IOrganizacaoRepository organizacaoRepository,
     IParceiroRepository parceiroRepository,
     IPlanejamentoProjetoRepository planejamentoRepository,
+    IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IMapper mapper) : IProjetoService
 {
@@ -31,6 +32,7 @@ public class ProjetoService(
             comando.TipoProjeto, comando.CustoComercialPlanejado, comando.ValorVenda, organizacao.PercentualImposto);
 
         await projetoRepository.AddAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -47,6 +49,7 @@ public class ProjetoService(
             comando.TipoProjeto, comando.CustoComercialPlanejado, comando.ValorVenda, organizacao.PercentualImposto);
 
         await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -57,6 +60,7 @@ public class ProjetoService(
 
         projeto.Ativar();
         await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -67,6 +71,7 @@ public class ProjetoService(
 
         projeto.Inativar();
         await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -105,10 +110,6 @@ public class ProjetoService(
         var filtro = new FiltroProjeto(ContaId: null, Busca: null, Ativo: true);
         var projetos = await projetoRepository.SearchVinculadosAoParceiroAsync(parceiroId, filtro, cancellationToken);
 
-        // O próprio parceiro enxerga todos os seus projetos; a gestão só enxerga os projetos da própria organização.
-        if (!ehProprioParceiro && !tenantContext.EhAdminGeral)
-            projetos = projetos.Where(p => p.OrganizacaoId == tenantContext.OrganizacaoId).ToList();
-
         return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
     }
 
@@ -130,6 +131,7 @@ public class ProjetoService(
             projeto.OrganizacaoId, projeto.Id, parceiro.Id, comando.QuantidadeHorasParceiro, parceiro.CustoHora, comando.CustoHoraParceiroEspecifico);
 
         await planejamentoRepository.AddAsync(planejamento, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<PlanejamentoProjetoDto>(planejamento);
     }
@@ -138,11 +140,12 @@ public class ProjetoService(
     {
         var planejamento = await ObterPlanejamentoDoTenantAsync(planejamentoId, cancellationToken);
 
-        var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(planejamento.ParceiroId, cancellationToken)
-            ?? throw new DomainException($"Parceiro com id '{planejamento.ParceiroId}' não encontrado.");
+        var parceiro = await parceiroRepository.GetByIdAsync(planejamento.ParceiroId, cancellationToken)
+            ?? throw new DomainException("Parceiro não encontrado.");
 
         planejamento.Atualizar(comando.QuantidadeHorasParceiro, comando.CustoHoraParceiroEspecifico, parceiro.CustoHora);
         await planejamentoRepository.UpdateAsync(planejamento, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<PlanejamentoProjetoDto>(planejamento);
     }
@@ -153,6 +156,7 @@ public class ProjetoService(
 
         planejamento.Ativar();
         await planejamentoRepository.UpdateAsync(planejamento, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<PlanejamentoProjetoDto>(planejamento);
     }
@@ -163,6 +167,7 @@ public class ProjetoService(
 
         planejamento.Inativar();
         await planejamentoRepository.UpdateAsync(planejamento, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<PlanejamentoProjetoDto>(planejamento);
     }

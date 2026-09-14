@@ -32,9 +32,6 @@ public class ConviteParceiroServiceTests
     {
         _dateProviderMock.Setup(d => d.AgoraUtc()).Returns(Agora);
         _secureTokenGeneratorMock.Setup(t => t.Gerar()).Returns("token-gerado");
-        _unitOfWorkMock
-            .Setup(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()))
-            .Returns((Func<Task<bool>> operacao, CancellationToken _) => operacao());
     }
 
     private ConviteParceiroService CriarService() => new(
@@ -107,7 +104,7 @@ public class ConviteParceiroServiceTests
         var convite = ConviteParceiro.Create(projeto.OrganizacaoId, projeto.Id, "parceiro@empresa.com.br", "token-x", Agora, TimeSpan.FromHours(48));
 
         _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
-        _projetoRepositoryMock.Setup(r => r.GetByIdEntreOrganizacoesAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync("parceiro@empresa.com.br", It.IsAny<CancellationToken>())).ReturnsAsync((Usuario?)null);
         _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash-senha");
         _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
@@ -118,7 +115,7 @@ public class ConviteParceiroServiceTests
         var resultado = await CriarService().AceitarAsync(comando);
 
         Assert.Equal("jwt-token", resultado.Token);
-        _unitOfWorkMock.Verify(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
         _parceiroRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Parceiro>(), It.IsAny<CancellationToken>()), Times.Once);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Once);
         _planejamentoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<PlanejamentoProjeto>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -135,13 +132,30 @@ public class ConviteParceiroServiceTests
     }
 
     [Fact]
+    public async Task AceitarAsync_QuandoCpfJaCadastrado_ShouldThrowDomainExceptionSemPersistir()
+    {
+        var projeto = CriarProjeto(Guid.NewGuid());
+        var convite = ConviteParceiro.Create(projeto.OrganizacaoId, projeto.Id, "parceiro@empresa.com.br", "token-x", Agora, TimeSpan.FromHours(48));
+
+        _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
+        _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _parceiroRepositoryMock.Setup(r => r.ExisteComCpfAsync("111.444.777-35", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        await Assert.ThrowsAsync<DomainException>(() => CriarService().AceitarAsync(new AceitarConviteParceiroCommand(
+            "token-x", "Fulano", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaForte123")));
+
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(StatusConvite.Pendente, convite.Status);
+    }
+
+    [Fact]
     public async Task AceitarAsync_NuncaUsaFuncaoCustoOuPerfilDefinidosPeloConvidado()
     {
         var projeto = CriarProjeto(Guid.NewGuid());
         var convite = ConviteParceiro.Create(projeto.OrganizacaoId, projeto.Id, "gerente@empresa.com.br", "token-x", Agora, TimeSpan.FromHours(48));
 
         _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
-        _projetoRepositoryMock.Setup(r => r.GetByIdEntreOrganizacoesAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _passwordHasherMock.Setup(p => p.Hash(It.IsAny<string>())).Returns("hash-senha");
         _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
 

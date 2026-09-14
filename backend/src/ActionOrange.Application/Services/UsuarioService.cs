@@ -16,6 +16,7 @@ public class UsuarioService(
     IOrganizacaoRepository organizacaoRepository,
     IParceiroRepository parceiroRepository,
     IPasswordHasher passwordHasher,
+    IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IMapper mapper) : IUsuarioService
 {
@@ -40,6 +41,7 @@ public class UsuarioService(
 
         var usuario = Usuario.Create(organizacaoId, comando.ParceiroId, comando.Nome, emailNormalizado, passwordHasher.Hash(comando.Senha), comando.Perfil);
         await usuarioRepository.AddAsync(usuario, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<UsuarioDto>(usuario);
     }
@@ -54,6 +56,7 @@ public class UsuarioService(
 
         usuario.Update(comando.ParceiroId, comando.Nome, comando.Perfil);
         await usuarioRepository.UpdateAsync(usuario, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<UsuarioDto>(usuario);
     }
@@ -64,6 +67,7 @@ public class UsuarioService(
 
         usuario.Ativar();
         await usuarioRepository.UpdateAsync(usuario, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<UsuarioDto>(usuario);
     }
@@ -74,6 +78,7 @@ public class UsuarioService(
 
         usuario.Inativar();
         await usuarioRepository.UpdateAsync(usuario, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<UsuarioDto>(usuario);
     }

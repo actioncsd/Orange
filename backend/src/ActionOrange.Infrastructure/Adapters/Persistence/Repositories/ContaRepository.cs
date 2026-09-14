@@ -8,15 +8,12 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 public class ContaRepository(AppDbContext context) : IContaRepository
 {
     public async Task AddAsync(Conta conta, CancellationToken cancellationToken = default)
-    {
-        await context.Contas.AddAsync(conta, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        => await context.Contas.AddAsync(conta, cancellationToken);
 
-    public async Task UpdateAsync(Conta conta, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(Conta conta, CancellationToken cancellationToken = default)
     {
         context.Contas.Update(conta);
-        await context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task<Conta?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
