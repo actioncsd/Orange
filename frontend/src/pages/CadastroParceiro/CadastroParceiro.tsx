@@ -8,12 +8,7 @@ import {
     type ConviteParceiroValidado,
     type AceitarConviteParceiroInput,
 } from '../../shared/services/convitesParceirosService';
-import {
-    TIPOS_CONTRATO,
-    FUNCOES_PARCEIRO,
-    ROTULO_TIPO_CONTRATO,
-    ROTULO_FUNCAO_PARCEIRO,
-} from '../../shared/types/Parceiro';
+import { TIPOS_CONTRATO, ROTULO_TIPO_CONTRATO } from '../../shared/types/Parceiro';
 import { maskCpf } from '../../shared/utils/cpf';
 import { FiEye, FiEyeOff } from 'react-icons/fi';
 
@@ -32,9 +27,6 @@ export function CadastroParceiro() {
     const [cpf, setCpf] = useState('');
     const [tipoContrato, setTipoContrato] =
         useState<AceitarConviteParceiroInput['tipoContrato']>('CltPj8Horas');
-    const [funcao, setFuncao] =
-        useState<AceitarConviteParceiroInput['funcao']>('Administrativo');
-    const [custoHora, setCustoHora] = useState('');
     const [senha, setSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
     const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -87,8 +79,6 @@ export function CadastroParceiro() {
                 nome: nome.trim(),
                 cpf: cpf.trim(),
                 tipoContrato,
-                funcao,
-                custoHora: Number(custoHora),
                 senha,
                 confirmarSenha,
             });
@@ -232,23 +222,6 @@ export function CadastroParceiro() {
                                     </div>
 
                                     <div className="col-12 col-md-6">
-                                        <label className="form-label" htmlFor="custo-hora">
-                                            Custo por hora
-                                        </label>
-                                        <input
-                                            id="custo-hora"
-                                            type="number"
-                                            className="form-control"
-                                            value={custoHora}
-                                            onChange={(event) => setCustoHora(event.target.value)}
-                                            min="0"
-                                            step="0.01"
-                                            required
-                                            disabled={enviando}
-                                        />
-                                    </div>
-
-                                    <div className="col-12 col-md-6">
                                         <label className="form-label" htmlFor="tipo-contrato">
                                             Tipo de contrato
                                         </label>
@@ -268,31 +241,6 @@ export function CadastroParceiro() {
                                             {TIPOS_CONTRATO.map((tipo) => (
                                                 <option key={tipo} value={tipo}>
                                                     {ROTULO_TIPO_CONTRATO[tipo]}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div className="col-12 col-md-6">
-                                        <label className="form-label" htmlFor="funcao-parceiro">
-                                            Função
-                                        </label>
-                                        <select
-                                            id="funcao-parceiro"
-                                            className="form-select"
-                                            value={funcao}
-                                            onChange={(event) =>
-                                                setFuncao(
-                                                    event.target
-                                                        .value as AceitarConviteParceiroInput['funcao'],
-                                                )
-                                            }
-                                            required
-                                            disabled={enviando}
-                                        >
-                                            {FUNCOES_PARCEIRO.map((item) => (
-                                                <option key={item} value={item}>
-                                                    {ROTULO_FUNCAO_PARCEIRO[item]}
                                                 </option>
                                             ))}
                                         </select>

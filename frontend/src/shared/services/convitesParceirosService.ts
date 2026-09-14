@@ -39,16 +39,6 @@ export interface AceitarConviteParceiroInput {
     | 'Estagiario6Horas'
     | 'Estagiario4Horas'
     | 'ConsultorPontual';
-  funcao:
-    | 'Administrativo'
-    | 'Comercial'
-    | 'ContasAReceber'
-    | 'Desenvolvedor'
-    | 'FuncionalProjetos'
-    | 'GerenteDeProjetos'
-    | 'Qa'
-    | 'Auditor';
-  custoHora: number;
   senha: string;
   confirmarSenha: string;
 }

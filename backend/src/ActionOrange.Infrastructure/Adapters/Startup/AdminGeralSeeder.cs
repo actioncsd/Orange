@@ -12,7 +12,14 @@ namespace ActionOrange.Infrastructure.Adapters.Startup;
 
 public static class AdminGeralSeeder
 {
-    public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    private const int TamanhoMinimoSenha = 8;
+
+    /// <summary>
+    /// Cria o AdminGeral somente quando 'Bootstrap:AdminGeralEmail' e 'Bootstrap:AdminGeralSenha' estão configurados
+    /// (sem credenciais padrão). Usuários de demonstração só são criados quando <paramref name="incluirUsuariosDemonstracao"/>
+    /// é verdadeiro (ambiente de desenvolvimento), usando 'Bootstrap:SenhaUsuariosDemonstracao'.
+    /// </summary>
+    public static async Task SeedAsync(IServiceProvider services, bool incluirUsuariosDemonstracao, CancellationToken cancellationToken = default)
     {
         using var scope = services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -24,8 +31,16 @@ public static class AdminGeralSeeder
         if (jaExisteAdminGeral)
             return;
 
-        var email = configuration["Bootstrap:AdminGeralEmail"] ?? "rafael.nogueira@orange.com";
-        var senhaAdminGeral = configuration["Bootstrap:AdminGeralSenha"] ?? "OrangeSenha@123";
+        var email = configuration["Bootstrap:AdminGeralEmail"];
+        var senhaAdminGeral = configuration["Bootstrap:AdminGeralSenha"];
+
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(senhaAdminGeral) || senhaAdminGeral.Length < TamanhoMinimoSenha)
+        {
+            logger.LogWarning(
+                "Nenhum AdminGeral cadastrado. Defina 'Bootstrap:AdminGeralEmail' e 'Bootstrap:AdminGeralSenha' (mínimo {TamanhoMinimo} caracteres) para criá-lo na inicialização.",
+                TamanhoMinimoSenha);
+            return;
+        }
 
         var organizacao = await context.Organizacoes.FirstOrDefaultAsync(cancellationToken);
         if (organizacao is null)
@@ -40,11 +55,28 @@ public static class AdminGeralSeeder
         }
 
         var adminGeral = Usuario.Create(
-            organizacao.Id, null, "Rafael Nogueira", email, passwordHasher.Hash(senhaAdminGeral), PerfilUsuario.AdminGeral);
+            organizacao.Id, null, "Administrador Geral", email, passwordHasher.Hash(senhaAdminGeral), PerfilUsuario.AdminGeral);
         await context.Usuarios.AddAsync(adminGeral, cancellationToken);
 
+        var senhaDemonstracao = configuration["Bootstrap:SenhaUsuariosDemonstracao"];
+        var criarDemonstracao = incluirUsuariosDemonstracao
+            && !string.IsNullOrWhiteSpace(senhaDemonstracao) && senhaDemonstracao.Length >= TamanhoMinimoSenha;
+
+        if (criarDemonstracao)
+            await AdicionarUsuariosDemonstracaoAsync(context, passwordHasher, organizacao, senhaDemonstracao!, cancellationToken);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        logger.LogWarning(
+            "AdminGeral criado: {AdminGeralEmail}. Usuários de demonstração: {Demonstracao}.",
+            email, criarDemonstracao ? "camila.duarte@orange.com, bruno.ferreira@orange.com" : "não criados");
+    }
+
+    private static async Task AdicionarUsuariosDemonstracaoAsync(
+        AppDbContext context, IPasswordHasher passwordHasher, Organizacao organizacao, string senha, CancellationToken cancellationToken)
+    {
         var administrador = Usuario.Create(
-            organizacao.Id, null, "Camila Duarte", "camila.duarte@orange.com", passwordHasher.Hash("OrangeSenha@123"), PerfilUsuario.Administrador);
+            organizacao.Id, null, "Camila Duarte", "camila.duarte@orange.com", passwordHasher.Hash(senha), PerfilUsuario.Administrador);
         await context.Usuarios.AddAsync(administrador, cancellationToken);
 
         var parceiroColaborador = Parceiro.Create(
@@ -52,13 +84,7 @@ public static class AdminGeralSeeder
         await context.Parceiros.AddAsync(parceiroColaborador, cancellationToken);
 
         var colaborador = Usuario.Create(
-            organizacao.Id, parceiroColaborador.Id, "Bruno Ferreira", "bruno.ferreira@orange.com", passwordHasher.Hash("OrangeSenha@123"), PerfilUsuario.Colaborador);
+            organizacao.Id, parceiroColaborador.Id, "Bruno Ferreira", "bruno.ferreira@orange.com", passwordHasher.Hash(senha), PerfilUsuario.Colaborador);
         await context.Usuarios.AddAsync(colaborador, cancellationToken);
-
-        await context.SaveChangesAsync(cancellationToken);
-
-        logger.LogWarning(
-            "Usuários iniciais criados. AdminGeral: {AdminGeralEmail} | Administrador: camila.duarte@orange.com | Colaborador: bruno.ferreira@orange.com — troque as senhas padrão imediatamente após o primeiro login.",
-            email);
     }
 }

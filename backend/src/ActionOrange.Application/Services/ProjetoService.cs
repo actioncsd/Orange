@@ -23,7 +23,7 @@ public class ProjetoService(
     public async Task<ProjetoDto> CreateAsync(CriarProjetoCommand comando, CancellationToken cancellationToken = default)
     {
         var conta = await ObterContaDoTenantAsync(comando.ContaId, cancellationToken);
-        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, cancellationToken);
+        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, conta.OrganizacaoId, cancellationToken);
         var organizacao = await ObterOrganizacaoDaContaAsync(conta, cancellationToken);
 
         var projeto = Projeto.Create(
@@ -39,7 +39,7 @@ public class ProjetoService(
     {
         var projeto = await ObterProjetoDoTenantAsync(id, cancellationToken);
         var conta = await ObterContaDoTenantAsync(projeto.ContaId, cancellationToken);
-        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, cancellationToken);
+        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, conta.OrganizacaoId, cancellationToken);
         var organizacao = await ObterOrganizacaoDaContaAsync(conta, cancellationToken);
 
         projeto.Update(
@@ -89,8 +89,26 @@ public class ProjetoService(
 
     public async Task<IReadOnlyList<ProjetoDto>> ListVinculadosAoParceiroAsync(Guid parceiroId, CancellationToken cancellationToken = default)
     {
+        var ehProprioParceiro = tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Colaborador;
+
+        if (ehProprioParceiro)
+        {
+            if (tenantContext.ParceiroId != parceiroId)
+                throw new DomainException("Parceiro não encontrado.");
+        }
+        else
+        {
+            _ = await parceiroRepository.GetByIdAsync(parceiroId, cancellationToken)
+                ?? throw new DomainException("Parceiro não encontrado.");
+        }
+
         var filtro = new FiltroProjeto(ContaId: null, Busca: null, Ativo: true);
         var projetos = await projetoRepository.SearchVinculadosAoParceiroAsync(parceiroId, filtro, cancellationToken);
+
+        // O próprio parceiro enxerga todos os seus projetos; a gestão só enxerga os projetos da própria organização.
+        if (!ehProprioParceiro && !tenantContext.EhAdminGeral)
+            projetos = projetos.Where(p => p.OrganizacaoId == tenantContext.OrganizacaoId).ToList();
+
         return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
     }
 
@@ -98,8 +116,11 @@ public class ProjetoService(
     {
         var projeto = await ObterProjetoDoTenantAsync(projetoId, cancellationToken);
 
-        var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(comando.ParceiroId, cancellationToken)
-            ?? throw new DomainException($"Parceiro com id '{comando.ParceiroId}' não encontrado.");
+        var parceiro = await parceiroRepository.GetByIdAsync(comando.ParceiroId, cancellationToken)
+            ?? throw new DomainException("Parceiro não encontrado.");
+
+        if (parceiro.OrganizacaoId != projeto.OrganizacaoId)
+            throw new DomainException("O parceiro deve pertencer à mesma organização do projeto.");
 
         var vinculosDoProjeto = await planejamentoRepository.GetByProjetoIdAsync(projetoId, cancellationToken);
         if (vinculosDoProjeto.Any(v => v.ParceiroId == comando.ParceiroId))
@@ -184,10 +205,13 @@ public class ProjetoService(
         return conta;
     }
 
-    private async Task<Parceiro> ObterGerenteValidoAsync(Guid gerenteResponsavelId, CancellationToken cancellationToken)
+    private async Task<Parceiro> ObterGerenteValidoAsync(Guid gerenteResponsavelId, Guid organizacaoIdDoProjeto, CancellationToken cancellationToken)
     {
         var gerente = await parceiroRepository.GetByIdAsync(gerenteResponsavelId, cancellationToken)
             ?? throw new DomainException($"Parceiro (gerente) com id '{gerenteResponsavelId}' não encontrado.");
+
+        if (gerente.OrganizacaoId != organizacaoIdDoProjeto)
+            throw new DomainException("O gerente responsável deve pertencer à mesma organização do projeto.");
 
         if (!gerente.EhGerente)
             throw new DomainException("O responsável pelo projeto deve ser um parceiro com função de Gerente de Projetos.");

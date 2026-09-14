@@ -24,6 +24,7 @@ public class ConviteParceiroServiceTests
     private readonly Mock<ISecureTokenGenerator> _secureTokenGeneratorMock = new();
     private readonly Mock<IEmailSender> _emailSenderMock = new();
     private readonly Mock<IDateProvider> _dateProviderMock = new();
+    private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private readonly FakeTenantContext _tenantContext = new();
     private static readonly DateTime Agora = new(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc);
 
@@ -31,13 +32,16 @@ public class ConviteParceiroServiceTests
     {
         _dateProviderMock.Setup(d => d.AgoraUtc()).Returns(Agora);
         _secureTokenGeneratorMock.Setup(t => t.Gerar()).Returns("token-gerado");
+        _unitOfWorkMock
+            .Setup(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Func<Task<bool>> operacao, CancellationToken _) => operacao());
     }
 
     private ConviteParceiroService CriarService() => new(
         _conviteRepositoryMock.Object, _projetoRepositoryMock.Object, _parceiroRepositoryMock.Object,
         _usuarioRepositoryMock.Object, _planejamentoRepositoryMock.Object, _passwordHasherMock.Object,
         _tokenGeneratorMock.Object, _secureTokenGeneratorMock.Object, _emailSenderMock.Object,
-        _dateProviderMock.Object, _tenantContext,
+        _dateProviderMock.Object, _unitOfWorkMock.Object, _tenantContext,
         Options.Create(new ConviteParceiroOptions { ValidadeHoras = 48, UrlCadastro = "http://localhost:5173/cadastro-parceiro" }),
         TestMapper.Create());
 
@@ -109,12 +113,12 @@ public class ConviteParceiroServiceTests
         _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
 
         var comando = new AceitarConviteParceiroCommand(
-            "token-x", "Fulano da Silva", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor,
-            60m, "SenhaForte123", "SenhaForte123");
+            "token-x", "Fulano da Silva", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaForte123");
 
         var resultado = await CriarService().AceitarAsync(comando);
 
         Assert.Equal("jwt-token", resultado.Token);
+        _unitOfWorkMock.Verify(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
         _parceiroRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Parceiro>(), It.IsAny<CancellationToken>()), Times.Once);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Once);
         _planejamentoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<PlanejamentoProjeto>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -125,9 +129,36 @@ public class ConviteParceiroServiceTests
     public async Task AceitarAsync_WithSenhasDiferentes_ShouldThrowDomainException()
     {
         var comando = new AceitarConviteParceiroCommand(
-            "token-x", "Fulano", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor,
-            60m, "SenhaForte123", "SenhaDiferente456");
+            "token-x", "Fulano", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaDiferente456");
 
         await Assert.ThrowsAsync<DomainException>(() => CriarService().AceitarAsync(comando));
+    }
+
+    [Fact]
+    public async Task AceitarAsync_NuncaUsaFuncaoCustoOuPerfilDefinidosPeloConvidado()
+    {
+        var projeto = CriarProjeto(Guid.NewGuid());
+        var convite = ConviteParceiro.Create(projeto.OrganizacaoId, projeto.Id, "gerente@empresa.com.br", "token-x", Agora, TimeSpan.FromHours(48));
+
+        _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
+        _projetoRepositoryMock.Setup(r => r.GetByIdEntreOrganizacoesAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _passwordHasherMock.Setup(p => p.Hash(It.IsAny<string>())).Returns("hash-senha");
+        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
+
+        Parceiro? parceiroCriado = null;
+        Usuario? usuarioCriado = null;
+        _parceiroRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Parceiro>(), It.IsAny<CancellationToken>()))
+            .Callback<Parceiro, CancellationToken>((p, _) => parceiroCriado = p);
+        _usuarioRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()))
+            .Callback<Usuario, CancellationToken>((u, _) => usuarioCriado = u);
+
+        await CriarService().AceitarAsync(new AceitarConviteParceiroCommand(
+            "token-x", "Fulano", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaForte123"));
+
+        Assert.NotNull(parceiroCriado);
+        Assert.NotNull(usuarioCriado);
+        Assert.Equal(FuncaoParceiro.Desenvolvedor, parceiroCriado!.Funcao);
+        Assert.Equal(0m, parceiroCriado.CustoHora);
+        Assert.Equal(PerfilUsuario.Colaborador, usuarioCriado!.Perfil);
     }
 }

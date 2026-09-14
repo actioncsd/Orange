@@ -54,7 +54,4 @@ public class UsuarioRepository(AppDbContext context) : IUsuarioRepository
 
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }
-
-    public async Task<bool> ExisteAlgumUsuarioAsync(Guid organizacaoId, CancellationToken cancellationToken = default)
-        => await context.Usuarios.AnyAsync(x => x.OrganizacaoId == organizacaoId, cancellationToken);
 }

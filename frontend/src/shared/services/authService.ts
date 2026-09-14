@@ -1,7 +1,7 @@
 import { api } from './api';
 import type { LoginResult, Perfil } from '../types/Auth';
 
-export interface RegisterOrganizacaoInput {
+export interface CadastrarOrganizacaoInput {
   cnpj: string;
   nome: string;
   razaoSocial: string;
@@ -13,12 +13,8 @@ export interface RegisterOrganizacaoInput {
   email: string;
   telefone: string;
   percentualImposto: number;
-}
-
-export interface RegisterAdministradorInput {
-  organizacaoId: string;
-  nome: string;
-  email: string;
+  nomeAdministrador: string;
+  emailAdministrador: string;
   senha: string;
 }
 
@@ -37,13 +33,8 @@ export const authService = {
     return data;
   },
 
-  async registrarOrganizacao(input: RegisterOrganizacaoInput): Promise<{ id: string }> {
-    const { data } = await api.post<{ id: string }>('/api/organizacoes', input);
-    return data;
-  },
-
-  async registrarAdministrador(input: RegisterAdministradorInput): Promise<void> {
-    await api.post('/api/auth/registrar-administrador', input);
+  async cadastrarOrganizacao(input: CadastrarOrganizacaoInput): Promise<void> {
+    await api.post('/api/auth/cadastro', input);
   },
 
   async criarUsuario(input: CreateUsuarioInput) {

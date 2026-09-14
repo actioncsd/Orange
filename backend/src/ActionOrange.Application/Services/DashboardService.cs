@@ -14,8 +14,11 @@ public class DashboardService(IDashboardRepository repository, ITenantContext te
         var filtro = MontarFiltroDoPerfil(query);
 
         var fatos = await repository.ObterFatosAsync(filtro, cancellationToken);
-        var projetosAtivos = await repository.ContarProjetosAtivosAsync(filtro.OrganizacaoId, cancellationToken);
-        var parceirosAtivos = await repository.ContarParceirosAtivosAsync(filtro.OrganizacaoId, cancellationToken);
+
+        // As contagens nunca podem extrapolar a organização do usuário (exceto para o AdminGeral).
+        Guid? organizacaoDasContagens = tenantContext.EhAdminGeral ? null : tenantContext.OrganizacaoId;
+        var projetosAtivos = await repository.ContarProjetosAtivosAsync(organizacaoDasContagens, cancellationToken);
+        var parceirosAtivos = await repository.ContarParceirosAtivosAsync(organizacaoDasContagens, cancellationToken);
 
         var resumo = new ResumoDashboardDto(
             HorasNoPeriodo: fatos.Sum(f => f.HorasAlocadas),

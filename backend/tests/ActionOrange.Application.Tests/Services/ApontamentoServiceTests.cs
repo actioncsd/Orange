@@ -1,5 +1,6 @@
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Outbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Application.Services;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
@@ -20,10 +21,10 @@ public class ApontamentoServiceTests
     private readonly Mock<IPlanejamentoProjetoRepository> _planejamentoRepositoryMock = new();
     private readonly Mock<IDateProvider> _dateProviderMock = new();
 
-    private ApontamentoService CriarService(PerfilUsuario perfil = PerfilUsuario.Administrador)
+    private ApontamentoService CriarService(PerfilUsuario perfil = PerfilUsuario.Administrador, Guid? parceiroId = null)
         => new(_apontamentoRepositoryMock.Object, _parceiroRepositoryMock.Object, _projetoRepositoryMock.Object,
             _planejamentoRepositoryMock.Object, _dateProviderMock.Object,
-            new FakeTenantContext(OrganizacaoId, perfil: perfil), TestMapper.Create());
+            new FakeTenantContext(OrganizacaoId, parceiroId, perfil), TestMapper.Create());
 
     private static Parceiro CriarParceiro(FuncaoParceiro funcao = FuncaoParceiro.Desenvolvedor)
         => Parceiro.Create(OrganizacaoId, "Fulano", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, funcao, 40m);
@@ -104,6 +105,40 @@ public class ApontamentoServiceTests
                 new CriarApontamentoCommand(parceiro.Id, Hoje, projetoDeOutraOrganizacao.Id, "Dev", 4m)));
 
         _apontamentoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ApontamentoProjeto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ListAsync_QuandoAdministradorFiltraPorParceiro_ShouldRestringirAOrganizacaoDoTenant()
+    {
+        var parceiro = CriarParceiro();
+        _parceiroRepositoryMock.Setup(r => r.GetByIdAsync(parceiro.Id, It.IsAny<CancellationToken>())).ReturnsAsync(parceiro);
+        _apontamentoRepositoryMock.Setup(r => r.GetByFiltrosAsync(It.IsAny<FiltroApontamento>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        await CriarService().ListAsync(new ListarApontamentosQuery(parceiro.Id, null, null, null));
+
+        _apontamentoRepositoryMock.Verify(r => r.GetByFiltrosAsync(
+            It.Is<FiltroApontamento>(f => f.ParceiroId == parceiro.Id && f.OrganizacaoId == OrganizacaoId),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListAsync_QuandoColaboradorConsultaOutroParceiro_ShouldReturnVazioSemConsultar()
+    {
+        var resultado = await CriarService(PerfilUsuario.Colaborador, parceiroId: Guid.NewGuid())
+            .ListAsync(new ListarApontamentosQuery(Guid.NewGuid(), null, null, null));
+
+        Assert.Empty(resultado);
+        _apontamentoRepositoryMock.Verify(r => r.GetByFiltrosAsync(It.IsAny<FiltroApontamento>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ListAsync_QuandoColaboradorSemParceiro_ShouldReturnVazioSemConsultarOrganizacao()
+    {
+        var resultado = await CriarService(PerfilUsuario.Colaborador)
+            .ListAsync(new ListarApontamentosQuery(null, null, null, null));
+
+        Assert.Empty(resultado);
+        _apontamentoRepositoryMock.Verify(r => r.GetByFiltrosAsync(It.IsAny<FiltroApontamento>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

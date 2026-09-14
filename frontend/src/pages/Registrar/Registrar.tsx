@@ -67,7 +67,7 @@ export function Registrar() {
 
     setCarregando(true);
     try {
-      const organizacao = await authService.registrarOrganizacao({
+      await authService.cadastrarOrganizacao({
         cnpj: valores.cnpj,
         nome: valores.nomeOrganizacao,
         razaoSocial: valores.razaoSocial,
@@ -79,12 +79,8 @@ export function Registrar() {
         email: valores.emailOrganizacao,
         telefone: valores.telefone,
         percentualImposto: Number(valores.percentualImposto),
-      });
-
-      await authService.registrarAdministrador({
-        organizacaoId: organizacao.id,
-        nome: valores.nomeAdministrador,
-        email: valores.emailAdministrador,
+        nomeAdministrador: valores.nomeAdministrador,
+        emailAdministrador: valores.emailAdministrador,
         senha: valores.senha,
       });
 

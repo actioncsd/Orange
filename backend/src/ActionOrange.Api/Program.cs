@@ -73,7 +73,7 @@ using (var scope = app.Services.CreateScope())
         await context.Database.MigrateAsync();
 }
 
-await AdminGeralSeeder.SeedAsync(app.Services);
+await AdminGeralSeeder.SeedAsync(app.Services, incluirUsuariosDemonstracao: app.Environment.IsDevelopment());
 
 app.UseCors("Frontend");
 

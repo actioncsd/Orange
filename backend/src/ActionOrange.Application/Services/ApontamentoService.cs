@@ -46,10 +46,17 @@ public class ApontamentoService(
 
     public async Task<IReadOnlyList<ApontamentoProjetoDto>> ListAsync(ListarApontamentosQuery query, CancellationToken cancellationToken = default)
     {
+        var ehPerfilParceiro = tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Colaborador;
+
+        // Gestor/Colaborador só consultam os próprios apontamentos.
+        if (ehPerfilParceiro && (tenantContext.ParceiroId is null || query.ParceiroId != tenantContext.ParceiroId))
+            return [];
+
         if (query.ParceiroId is not null)
             await ObterParceiroNoEscopoAsync(query.ParceiroId.Value, cancellationToken);
 
-        Guid? organizacaoId = !tenantContext.EhAdminGeral && query.ParceiroId is null ? tenantContext.OrganizacaoId : null;
+        // O próprio parceiro vê todos os seus apontamentos; a gestão fica restrita à própria organização.
+        Guid? organizacaoId = tenantContext.EhAdminGeral || ehPerfilParceiro ? null : tenantContext.OrganizacaoId;
 
         var filtro = mapper.Map<FiltroApontamento>(query) with { OrganizacaoId = organizacaoId };
         var apontamentos = await apontamentoRepository.GetByFiltrosAsync(filtro, cancellationToken);

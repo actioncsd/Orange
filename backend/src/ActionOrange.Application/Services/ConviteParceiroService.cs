@@ -24,12 +24,15 @@ public class ConviteParceiroService(
     ISecureTokenGenerator secureTokenGenerator,
     IEmailSender emailSender,
     IDateProvider dateProvider,
+    IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IOptions<ConviteParceiroOptions> opcoes,
     IMapper mapper) : IConviteParceiroService
 {
     private const int DiasUteisPadraoPorMes = 22;
     private const int HorasPadraoConsultorPontual = 40;
+    private const FuncaoParceiro FuncaoPadraoConvidado = FuncaoParceiro.Desenvolvedor;
+    private const decimal CustoHoraPadraoConvidado = 0m;
 
     public async Task<ConviteParceiroDto> EnviarAsync(EnviarConviteParceiroCommand comando, CancellationToken cancellationToken = default)
     {
@@ -115,20 +118,27 @@ public class ConviteParceiroService(
         if (await usuarioRepository.GetByEmailAsync(convite.Email.Value, cancellationToken) is not null)
             throw new DomainException("Já existe um usuário cadastrado com este e-mail.");
 
-        var parceiro = Parceiro.Create(convite.OrganizacaoId, comando.Nome, comando.Cpf, comando.TipoContrato, comando.Funcao, comando.CustoHora);
-        await parceiroRepository.AddAsync(parceiro, cancellationToken);
+        // Função, custo/hora e perfil não vêm do convidado: são definidos pela organização (o Administrador ajusta depois).
+        var parceiro = Parceiro.Create(
+            convite.OrganizacaoId, comando.Nome, comando.Cpf, comando.TipoContrato, FuncaoPadraoConvidado, CustoHoraPadraoConvidado);
 
         var usuario = Usuario.Create(
             convite.OrganizacaoId, parceiro.Id, comando.Nome, convite.Email.Value,
-            passwordHasher.Hash(comando.Senha), DeterminarPerfil(comando.Funcao));
-        await usuarioRepository.AddAsync(usuario, cancellationToken);
+            passwordHasher.Hash(comando.Senha), PerfilUsuario.Colaborador);
 
         var planejamento = PlanejamentoProjeto.Create(
             convite.OrganizacaoId, projeto.Id, parceiro.Id, HorasPlanejadasIniciais(comando.TipoContrato), parceiro.CustoHora);
-        await planejamentoRepository.AddAsync(planejamento, cancellationToken);
 
         convite.ConcluirCadastro(parceiro.Id);
-        await conviteRepository.UpdateAsync(convite, cancellationToken);
+
+        await unitOfWork.ExecutarEmTransacaoAsync(async () =>
+        {
+            await parceiroRepository.AddAsync(parceiro, cancellationToken);
+            await usuarioRepository.AddAsync(usuario, cancellationToken);
+            await planejamentoRepository.AddAsync(planejamento, cancellationToken);
+            await conviteRepository.UpdateAsync(convite, cancellationToken);
+            return true;
+        }, cancellationToken);
 
         var tokenGerado = tokenGenerator.Generate(usuario);
         return new LoginResultDto(tokenGerado.Token, tokenGerado.ExpiraEm, mapper.Map<UsuarioDto>(usuario));
@@ -153,9 +163,6 @@ public class ConviteParceiroService(
         convite.Status == StatusConvite.CadastroConcluido ? "CadastroConcluido"
         : agora > convite.DataExpiracao ? "Expirado"
         : "Pendente";
-
-    private static PerfilUsuario DeterminarPerfil(FuncaoParceiro funcao) =>
-        funcao == FuncaoParceiro.GerenteDeProjetos ? PerfilUsuario.Gestor : PerfilUsuario.Colaborador;
 
     private static int HorasPlanejadasIniciais(TipoContratoParceiro tipoContrato) =>
         tipoContrato.CargaHorariaDiaria() is { } cargaDiaria ? cargaDiaria * DiasUteisPadraoPorMes : HorasPadraoConsultorPontual;

@@ -22,36 +22,23 @@ public class OrganizacoesControllerTests(CustomWebApplicationFactory factory) : 
     };
 
     [Fact]
-    public async Task Create_WithValidData_ShouldReturnCreated_WithoutAuthentication()
+    public async Task Create_WithoutAuthentication_ShouldReturnUnauthorized()
     {
         var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/organizacoes", ValidRequest());
 
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
-    public async Task Create_WithInvalidCnpj_ShouldReturnBadRequest()
+    public async Task Create_AsAdministrador_ShouldReturnForbidden()
     {
-        var client = factory.CreateClient();
+        var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
-        var response = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = "123",
-            nome = "Action Consultoria",
-            razaoSocial = "Action Consultoria Ltda",
-            endereco = "Rua das Flores, 100",
-            bairro = "Centro",
-            cidade = "São Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "contato@action.com",
-            telefone = "11987654321",
-            percentualImposto = 12.5,
-        });
+        var response = await client.PostAsJsonAsync("/api/organizacoes", ValidRequest());
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]

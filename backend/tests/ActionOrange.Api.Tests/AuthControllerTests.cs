@@ -29,20 +29,55 @@ public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task RegistrarAdministrador_QuandoOrganizacaoJaTemUsuario_ShouldReturnBadRequest()
+    public async Task Cadastro_ComDadosValidos_ShouldCriarOrganizacaoEAdministradorQueConsegueEntrar()
     {
         var client = factory.CreateClient();
-        var (organizacaoId, _, _, _) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
+        var email = TestAuthHelper.ProximoEmail();
+
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(emailAdministrador: email));
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { email, senha = "SenhaForte123" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cadastro_ComEmailDeAdministradorJaCadastrado_ShouldReturnBadRequest()
+    {
+        var client = factory.CreateClient();
+        var (_, _, email, _) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
+
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(emailAdministrador: email));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cadastro_ComCnpjJaCadastrado_ShouldReturnBadRequest()
+    {
+        var client = factory.CreateClient();
+        var cnpj = TestAuthHelper.ProximoCnpj();
+        await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(cnpj: cnpj));
+
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(cnpj: cnpj));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegistrarAdministrador_EndpointRemovido_ShouldNotAllowTomarOrganizacao()
+    {
+        var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync("/api/auth/registrar-administrador", new
         {
-            organizacaoId,
-            nome = "Outro Admin",
+            organizacaoId = Guid.NewGuid(),
+            nome = "Invasor",
             email = TestAuthHelper.ProximoEmail(),
             senha = "SenhaForte123",
         });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(response.IsSuccessStatusCode);
     }
 
     [Fact]

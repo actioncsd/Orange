@@ -16,15 +16,22 @@ public class AuthServiceTests
     private readonly Mock<IOrganizacaoRepository> _organizacaoRepositoryMock = new();
     private readonly Mock<IPasswordHasher> _passwordHasherMock = new();
     private readonly Mock<ITokenGenerator> _tokenGeneratorMock = new();
+    private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
+
+    public AuthServiceTests()
+    {
+        _unitOfWorkMock
+            .Setup(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Func<Task<bool>> operacao, CancellationToken _) => operacao());
+    }
 
     private AuthService CriarService() => new(
         _usuarioRepositoryMock.Object, _organizacaoRepositoryMock.Object, _passwordHasherMock.Object,
-        _tokenGeneratorMock.Object, TestMapper.Create());
+        _tokenGeneratorMock.Object, _unitOfWorkMock.Object, TestMapper.Create());
 
-    private Organizacao CriarOrganizacao() => Organizacao.Create(
-        "11444777000161",
-        EnderecoContato.Create("Action", "Action Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321"),
-        10m);
+    private static CadastrarOrganizacaoCommand ComandoCadastro(string emailAdministrador = "admin@action.com", string senha = "SenhaForte123") => new(
+        "11444777000161", "Action", "Action Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321", 10m,
+        "Admin", emailAdministrador, senha);
 
     [Fact]
     public async Task LoginAsync_WithValidCredentials_ShouldReturnToken()
@@ -61,27 +68,38 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task RegisterPrimeiroAdministradorAsync_WhenOrganizacaoSemUsuarios_ShouldCreateAdministrador()
+    public async Task CadastrarOrganizacaoAsync_ComDadosValidos_ShouldCriarOrganizacaoEAdministradorNaMesmaTransacao()
     {
-        var organizacao = CriarOrganizacao();
-        _organizacaoRepositoryMock.Setup(r => r.GetByIdAsync(organizacao.Id, It.IsAny<CancellationToken>())).ReturnsAsync(organizacao);
-        _usuarioRepositoryMock.Setup(r => r.ExisteAlgumUsuarioAsync(organizacao.Id, It.IsAny<CancellationToken>())).ReturnsAsync(false);
         _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash");
 
-        var resultado = await CriarService().RegisterPrimeiroAdministradorAsync(new RegistrarPrimeiroAdministradorCommand(organizacao.Id, "Admin", "admin@action.com", "SenhaForte123"));
+        var resultado = await CriarService().CadastrarOrganizacaoAsync(ComandoCadastro());
 
-        Assert.Equal("Administrador", resultado.Perfil);
+        Assert.Equal("Administrador", resultado.Administrador.Perfil);
+        Assert.Equal(resultado.Organizacao.Id, resultado.Administrador.OrganizacaoId);
+        _unitOfWorkMock.Verify(u => u.ExecutarEmTransacaoAsync(It.IsAny<Func<Task<bool>>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Once);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task RegisterPrimeiroAdministradorAsync_WhenOrganizacaoJaPossuiUsuarios_ShouldThrowDomainException()
+    public async Task CadastrarOrganizacaoAsync_QuandoEmailJaCadastrado_ShouldThrowDomainExceptionSemPersistir()
     {
-        var organizacao = CriarOrganizacao();
-        _organizacaoRepositoryMock.Setup(r => r.GetByIdAsync(organizacao.Id, It.IsAny<CancellationToken>())).ReturnsAsync(organizacao);
-        _usuarioRepositoryMock.Setup(r => r.ExisteAlgumUsuarioAsync(organizacao.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync("admin@action.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Usuario.Create(Guid.NewGuid(), null, "Admin", "admin@action.com", "hash", PerfilUsuario.Administrador));
 
-        await Assert.ThrowsAsync<DomainException>(() =>
-            CriarService().RegisterPrimeiroAdministradorAsync(new RegistrarPrimeiroAdministradorCommand(organizacao.Id, "Admin", "admin@action.com", "SenhaForte123")));
+        await Assert.ThrowsAsync<DomainException>(() => CriarService().CadastrarOrganizacaoAsync(ComandoCadastro()));
+
+        _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CadastrarOrganizacaoAsync_QuandoCnpjJaCadastrado_ShouldThrowDomainExceptionSemPersistir()
+    {
+        _organizacaoRepositoryMock.Setup(r => r.ExisteComCnpjAsync("11444777000161", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        await Assert.ThrowsAsync<DomainException>(() => CriarService().CadastrarOrganizacaoAsync(ComandoCadastro()));
+
+        _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Never);
+        _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

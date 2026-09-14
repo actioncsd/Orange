@@ -8,24 +8,11 @@ namespace ActionOrange.Api.Tests;
 public class ValidacaoTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
     [Fact]
-    public async Task CriarOrganizacao_ComCnpjInvalido_ShouldReturnValidationProblem()
+    public async Task CadastrarOrganizacao_ComCnpjInvalido_ShouldReturnValidationProblem()
     {
         var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = "00000000000000",
-            nome = "Action",
-            razaoSocial = "Action Ltda",
-            endereco = "Rua X",
-            bairro = "Centro",
-            cidade = "Sao Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "contato@action.com",
-            telefone = "11987654321",
-            percentualImposto = 10,
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(cnpj: "00000000000000"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -34,24 +21,11 @@ public class ValidacaoTests(CustomWebApplicationFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task CriarOrganizacao_ComEmailSemDominio_ShouldReturnValidationProblem()
+    public async Task CadastrarOrganizacao_ComEmailSemDominio_ShouldReturnValidationProblem()
     {
         var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = TestAuthHelper.ProximoCnpj(),
-            nome = "Action",
-            razaoSocial = "Action Ltda",
-            endereco = "Rua X",
-            bairro = "Centro",
-            cidade = "Sao Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "invalido",
-            telefone = "11987654321",
-            percentualImposto = 10,
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(emailOrganizacao: "invalido"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 

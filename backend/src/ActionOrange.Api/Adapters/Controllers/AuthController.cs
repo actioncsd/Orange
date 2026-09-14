@@ -24,14 +24,13 @@ public class AuthController(IAuthService authService) : ControllerBase
         }
     }
 
-    [HttpPost("registrar-administrador")]
-    public async Task<IActionResult> RegistrarPrimeiroAdministrador(
-        [FromBody] RegistrarPrimeiroAdministradorCommand comando, CancellationToken cancellationToken)
+    [HttpPost("cadastro")]
+    public async Task<IActionResult> Cadastrar([FromBody] CadastrarOrganizacaoCommand comando, CancellationToken cancellationToken)
     {
         try
         {
-            var usuario = await authService.RegisterPrimeiroAdministradorAsync(comando, cancellationToken);
-            return CreatedAtAction(nameof(Login), usuario);
+            var resultado = await authService.CadastrarOrganizacaoAsync(comando, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, resultado);
         }
         catch (DomainException ex)
         {

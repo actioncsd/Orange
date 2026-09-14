@@ -11,5 +11,4 @@ public interface IUsuarioRepository
     Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Usuario?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Usuario>> SearchAsync(FiltroUsuario filtro, CancellationToken cancellationToken = default);
-    Task<bool> ExisteAlgumUsuarioAsync(Guid organizacaoId, CancellationToken cancellationToken = default);
 }

@@ -20,8 +20,6 @@ public class AceitarConviteParceiroCommandValidator : AbstractValidator<AceitarC
         RuleFor(x => x.Nome).NotEmpty().MaximumLength(40);
         RuleFor(x => x.Cpf).Cpf();
         RuleFor(x => x.TipoContrato).IsInEnum();
-        RuleFor(x => x.Funcao).IsInEnum();
-        RuleFor(x => x.CustoHora).GreaterThanOrEqualTo(0).WithMessage("Custo hora não pode ser negativo.");
         RuleFor(x => x.Senha).Senha();
         RuleFor(x => x.ConfirmarSenha).NotEmpty().WithMessage("Confirmação de senha é obrigatória.")
             .Equal(x => x.Senha).WithMessage("As senhas informadas não coincidem.");

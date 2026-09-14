@@ -10,10 +10,11 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/parceiros")]
-[Authorize(Roles = "AdminGeral,Administrador")]
+[Authorize]
 public class ParceirosController(IParceiroService parceiroService) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Roles = "AdminGeral,Administrador")]
     public async Task<IActionResult> GetAll([FromQuery] BuscaAtivoQuery query, CancellationToken cancellationToken)
         => Ok(await parceiroService.SearchAsync(new AppQueries.BuscaAtivoQuery(query.Busca, query.Ativo), cancellationToken));
 
@@ -75,6 +76,16 @@ public class ParceirosController(IParceiroService parceiroService) : ControllerB
     }
 
     [HttpGet("{parceiroId:guid}/projetos-vinculados")]
+    [Authorize(Roles = "AdminGeral,Administrador,Gestor,Colaborador")]
     public async Task<IActionResult> GetProjetosVinculados(Guid parceiroId, [FromServices] IProjetoService projetoService, CancellationToken cancellationToken)
-        => Ok(await projetoService.ListVinculadosAoParceiroAsync(parceiroId, cancellationToken));
+    {
+        try
+        {
+            return Ok(await projetoService.ListVinculadosAoParceiroAsync(parceiroId, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
 }

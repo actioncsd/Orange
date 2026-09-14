@@ -1,5 +1,6 @@
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Domain.Entities;
+using ActionOrange.Domain.ValueObjects;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +16,12 @@ public class OrganizacaoRepository(AppDbContext context) : IOrganizacaoRepositor
 
     public async Task<Organizacao?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Organizacoes.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    public async Task<bool> ExisteComCnpjAsync(string cnpj, CancellationToken cancellationToken = default)
+    {
+        var valorCnpj = Cnpj.Create(cnpj);
+        return await context.Organizacoes.AnyAsync(x => x.Cnpj == valorCnpj, cancellationToken);
+    }
 
     public async Task UpdateAsync(Organizacao organizacao, CancellationToken cancellationToken = default)
     {

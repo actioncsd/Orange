@@ -21,7 +21,7 @@ public class OrganizacoesController(IOrganizacaoService organizacaoService) : Co
         => Ok(await organizacaoService.GetAtualAsync(cancellationToken));
 
     [HttpPost]
-    [AllowAnonymous]
+    [Authorize(Roles = "AdminGeral")]
     public async Task<IActionResult> Create([FromBody] CriarOrganizacaoCommand comando, CancellationToken cancellationToken)
     {
         try

@@ -40,39 +40,110 @@ public static class TestAuthHelper
         return resto < 2 ? 0 : 11 - resto;
     }
 
+    public static object CadastroRequest(string? cnpj = null, string? emailOrganizacao = null, string? emailAdministrador = null, string senha = "SenhaForte123") => new
+    {
+        cnpj = cnpj ?? ProximoCnpj(),
+        nome = "Action Consultoria",
+        razaoSocial = "Action Consultoria Ltda",
+        endereco = "Rua das Flores 100",
+        bairro = "Centro",
+        cidade = "Sao Paulo",
+        cep = "01000000",
+        uf = "SP",
+        email = emailOrganizacao ?? "contato@action.com",
+        telefone = "11987654321",
+        percentualImposto = 10,
+        nomeAdministrador = "Administrador",
+        emailAdministrador = emailAdministrador ?? ProximoEmail(),
+        senha,
+    };
+
     public static async Task<(Guid OrganizacaoId, Guid UsuarioId, string Email, string Senha)> CriarOrganizacaoComAdministradorAsync(HttpClient client, string senha = "SenhaForte123")
     {
-        var orgResponse = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = ProximoCnpj(),
-            nome = "Action Consultoria",
-            razaoSocial = "Action Consultoria Ltda",
-            endereco = "Rua das Flores 100",
-            bairro = "Centro",
-            cidade = "Sao Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "contato@action.com",
-            telefone = "11987654321",
-            percentualImposto = 10,
-        });
-
-        var org = await orgResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var organizacaoId = org.GetProperty("id").GetGuid();
         var email = ProximoEmail();
 
-        var adminResponse = await client.PostAsJsonAsync("/api/auth/registrar-administrador", new
-        {
-            organizacaoId,
-            nome = "Administrador Geral",
-            email,
-            senha,
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", CadastroRequest(emailAdministrador: email, senha: senha));
+        response.EnsureSuccessStatusCode();
 
-        var admin = await adminResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var usuarioId = admin.GetProperty("id").GetGuid();
+        var resultado = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var organizacaoId = resultado.GetProperty("organizacao").GetProperty("id").GetGuid();
+        var usuarioId = resultado.GetProperty("administrador").GetProperty("id").GetGuid();
 
         return (organizacaoId, usuarioId, email, senha);
+    }
+
+    public static async Task<Guid> CriarParceiroAsync(HttpClient client, int funcao)
+    {
+        var response = await client.PostAsJsonAsync("/api/parceiros", new
+        {
+            nome = "Fulano de Tal",
+            cpf = ProximoCpf(),
+            tipoContrato = 1,
+            funcao,
+            custoHora = 50,
+        });
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    public static async Task<Guid> CriarProjetoAsync(HttpClient client, Guid gerenteId)
+    {
+        var contaResponse = await client.PostAsJsonAsync("/api/contas", new
+        {
+            cnpj = ProximoCnpj(),
+            nome = "Cliente Exemplo",
+            razaoSocial = "Cliente Exemplo Ltda",
+            endereco = "Av Principal, 200",
+            bairro = "Jardins",
+            cidade = "São Paulo",
+            cep = "02000000",
+            uf = "SP",
+            email = "cliente@exemplo.com",
+            telefone = "11912345678",
+        });
+        contaResponse.EnsureSuccessStatusCode();
+        var contaId = (await contaResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var projetoResponse = await client.PostAsJsonAsync("/api/projetos", new
+        {
+            contaId,
+            codigoProjeto = $"P{Interlocked.Increment(ref _sequencial):0000}",
+            nome = "Projeto Piloto",
+            descricao = "Implantação do sistema de apontamento",
+            gerenteResponsavelId = gerenteId,
+            tipoProjeto = 2,
+            custoComercialPlanejado = 10000,
+            valorVenda = 20000,
+        });
+        projetoResponse.EnsureSuccessStatusCode();
+
+        return (await projetoResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    public static Task<HttpResponseMessage> CriarVinculoAsync(HttpClient client, Guid projetoId, Guid parceiroId)
+        => client.PostAsJsonAsync($"/api/projetos/{projetoId}/planejamentos", new
+        {
+            parceiroId,
+            quantidadeHorasParceiro = 100,
+            custoHoraParceiroEspecifico = (decimal?)null,
+        });
+
+    public static async Task<string> CriarAcessoColaboradorAsync(HttpClient clientAdministrador, Guid parceiroId, string senha = "SenhaForte123")
+    {
+        var email = ProximoEmail();
+
+        var response = await clientAdministrador.PostAsJsonAsync("/api/usuarios", new
+        {
+            parceiroId,
+            nome = "Colaborador",
+            email,
+            senha,
+            perfil = 3,
+        });
+        response.EnsureSuccessStatusCode();
+
+        return email;
     }
 
     public static async Task<string> LoginAsync(HttpClient client, string email, string senha)
