@@ -5,47 +5,65 @@ using ActionOrange.Domain.ValueObjects;
 
 namespace ActionOrange.Domain.Entities;
 
+/// <summary>
+/// Membro de uma organização: liga um <see cref="Usuario"/> (identidade global) à organização, com perfil de acesso,
+/// função, contrato e custo próprios. Parceiros legados sem acesso ainda não têm <see cref="UsuarioId"/>.
+/// </summary>
 public class Parceiro : ITenantEntity
 {
     public Guid Id { get; private set; }
     public Guid OrganizacaoId { get; private set; }
+    public Guid? UsuarioId { get; private set; }
     public string Nome { get; private set; } = string.Empty;
-    public Cpf Cpf { get; private set; } = null!;
+    public Cpf? Cpf { get; private set; }
+    public PerfilUsuario Perfil { get; private set; }
     public TipoContratoParceiro TipoContrato { get; private set; }
     public FuncaoParceiro Funcao { get; private set; }
     public decimal CustoHora { get; private set; }
     public bool Ativo { get; private set; }
+    public DateTime DataEntrada { get; private set; }
 
     private Parceiro() { }
 
     private Parceiro(
-        Guid id, Guid organizacaoId, string nome, Cpf cpf,
-        TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo)
+        Guid id, Guid organizacaoId, Guid? usuarioId, string nome, Cpf? cpf, PerfilUsuario perfil,
+        TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo, DateTime dataEntrada)
     {
         Id = id;
         OrganizacaoId = organizacaoId;
+        UsuarioId = usuarioId;
         Nome = nome;
         Cpf = cpf;
+        Perfil = perfil;
         TipoContrato = tipoContrato;
         Funcao = funcao;
         CustoHora = custoHora;
         Ativo = ativo;
+        DataEntrada = dataEntrada;
     }
 
     public static Parceiro Create(
-        Guid organizacaoId, string nome, string cpf,
-        TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora)
+        Guid organizacaoId, string nome, string? cpf,
+        TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora,
+        PerfilUsuario perfil = PerfilUsuario.Colaborador, Guid? usuarioId = null)
     {
         if (organizacaoId == Guid.Empty)
             throw new DomainException("O parceiro deve estar vinculado a uma organização.");
 
-        return new Parceiro(Guid.NewGuid(), organizacaoId, nome, Cpf.Create(cpf), tipoContrato, funcao, custoHora, ativo: true);
+        if (usuarioId == Guid.Empty)
+            throw new DomainException("Usuário do parceiro inválido.");
+
+        var valorCpf = string.IsNullOrWhiteSpace(cpf) ? null : Cpf.Create(cpf);
+
+        return new Parceiro(
+            Guid.NewGuid(), organizacaoId, usuarioId, nome, valorCpf, perfil,
+            tipoContrato, funcao, custoHora, ativo: true, DateTime.UtcNow);
     }
 
     public static Parceiro Restore(
-        Guid id, Guid organizacaoId, string nome, Cpf cpf,
-        TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo)
-        => new(id, organizacaoId, nome, cpf, tipoContrato, funcao, custoHora, ativo);
+        Guid id, Guid organizacaoId, Guid? usuarioId, string nome, Cpf? cpf, PerfilUsuario perfil,
+        TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo, DateTime dataEntrada)
+        => new(id, organizacaoId, usuarioId, nome, cpf, perfil, tipoContrato, funcao, custoHora, ativo, dataEntrada);
 
     public void Update(string nome, TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora)
     {
@@ -54,6 +72,20 @@ public class Parceiro : ITenantEntity
         Funcao = funcao;
         CustoHora = custoHora;
     }
+
+    /// <summary>Dá acesso ao parceiro, ligando-o à identidade do usuário. Um parceiro só pertence a um usuário.</summary>
+    public void VincularUsuario(Guid usuarioId)
+    {
+        if (usuarioId == Guid.Empty)
+            throw new DomainException("Usuário do parceiro inválido.");
+
+        if (UsuarioId is not null && UsuarioId != usuarioId)
+            throw new DomainException("Este parceiro já está vinculado a outro usuário.");
+
+        UsuarioId = usuarioId;
+    }
+
+    public void DefinirPerfil(PerfilUsuario perfil) => Perfil = perfil;
 
     public void Ativar() => Ativo = true;
 

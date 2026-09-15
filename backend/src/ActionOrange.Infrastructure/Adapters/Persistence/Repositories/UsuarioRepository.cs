@@ -36,19 +36,30 @@ public class UsuarioRepository(AppDbContext context) : IUsuarioRepository
         return await context.Usuarios.FirstOrDefaultAsync(x => x.Email == valorEmail, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Usuario>> SearchAsync(FiltroUsuario filtro, CancellationToken cancellationToken = default)
+    public async Task<bool> ExisteComCpfAsync(string cpf, CancellationToken cancellationToken = default)
     {
-        var query = context.Usuarios.AsNoTracking().Where(x => x.OrganizacaoId == filtro.OrganizacaoId);
+        var valorCpf = Cpf.Create(cpf);
+        return await context.Usuarios.AnyAsync(x => x.Cpf == valorCpf, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UsuarioMembro>> SearchMembrosAsync(FiltroUsuario filtro, CancellationToken cancellationToken = default)
+    {
+        var query =
+            from membro in context.Parceiros.AsNoTracking()
+            join usuario in context.Usuarios.AsNoTracking() on membro.UsuarioId equals (Guid?)usuario.Id
+            where membro.OrganizacaoId == filtro.OrganizacaoId
+            select new { usuario, membro };
 
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
             var termo = filtro.Busca.Trim().ToLower();
-            query = query.Where(x => x.Nome.ToLower().Contains(termo));
+            query = query.Where(x => x.usuario.Nome.ToLower().Contains(termo));
         }
 
         if (filtro.Ativo is not null)
-            query = query.Where(x => x.Ativo == filtro.Ativo);
+            query = query.Where(x => x.membro.Ativo == filtro.Ativo);
 
-        return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
+        var resultado = await query.OrderBy(x => x.usuario.Nome).ToListAsync(cancellationToken);
+        return resultado.Select(x => new UsuarioMembro(x.usuario, x.membro)).ToList();
     }
 }

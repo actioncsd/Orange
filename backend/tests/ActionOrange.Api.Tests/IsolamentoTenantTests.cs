@@ -110,14 +110,14 @@ public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClass
         Assert.Equal(HttpStatusCode.NotFound, relatorio.StatusCode);
         Assert.Empty(apontamentos.EnumerateArray());
         Assert.Empty(projetos.EnumerateArray());
-        Assert.Empty(parceiros.EnumerateArray());
+        Assert.DoesNotContain(parceiros.EnumerateArray(), p => p.GetProperty("id").GetGuid() is var id && (id == gerenteA || id == consultorA));
 
         var projetoContinuaAtivo = await adminA.GetFromJsonAsync<JsonElement>("/api/projetos");
         Assert.True(Assert.Single(projetoContinuaAtivo.EnumerateArray()).GetProperty("ativo").GetBoolean());
     }
 
     [Fact]
-    public async Task CriarParceiro_ComCpfJaUsadoEmOutraOrganizacao_ShouldReturnBadRequest()
+    public async Task CriarParceiro_ComMesmoCpf_ShouldPermitirEmOutraOrganizacaoEBloquearNaMesma()
     {
         var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
         var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
@@ -125,9 +125,12 @@ public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClass
         var parceiro = new { nome = "Fulano", cpf, tipoContrato = 1, funcao = FuncaoDesenvolvedor, custoHora = 50 };
 
         (await adminA.PostAsJsonAsync("/api/parceiros", parceiro)).EnsureSuccessStatusCode();
-        var response = await adminB.PostAsJsonAsync("/api/parceiros", parceiro);
+        var outraOrganizacao = await adminB.PostAsJsonAsync("/api/parceiros", parceiro);
+        var mesmaOrganizacao = await adminA.PostAsJsonAsync("/api/parceiros", parceiro);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // A mesma pessoa pode ser membro de várias organizações, mas só uma vez em cada uma.
+        Assert.Equal(HttpStatusCode.Created, outraOrganizacao.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, mesmaOrganizacao.StatusCode);
     }
 
     [Fact]

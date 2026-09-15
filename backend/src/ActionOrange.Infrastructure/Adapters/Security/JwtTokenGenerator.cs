@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using ActionOrange.Application.Abstractions;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Domain.Entities;
 using Microsoft.Extensions.Configuration;
@@ -13,7 +14,7 @@ public class JwtTokenGenerator(IConfiguration configuration) : ITokenGenerator
     public const string ClaimOrganizacaoId = "organizacaoId";
     public const string ClaimParceiroId = "parceiroId";
 
-    public TokenGerado Generate(Usuario usuario)
+    public TokenGerado Generate(Usuario usuario, Parceiro? membroAtivo)
     {
         var key = configuration["Jwt:Key"]
             ?? throw new InvalidOperationException("Configuração 'Jwt:Key' não definida.");
@@ -28,12 +29,18 @@ public class JwtTokenGenerator(IConfiguration configuration) : ITokenGenerator
             new(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
             new(JwtRegisteredClaimNames.Email, usuario.Email.Value),
             new(ClaimTypes.Name, usuario.Nome),
-            new(ClaimTypes.Role, usuario.Perfil.ToString()),
-            new(ClaimOrganizacaoId, usuario.OrganizacaoId.ToString()),
         };
 
-        if (usuario.ParceiroId is not null)
-            claims.Add(new Claim(ClaimParceiroId, usuario.ParceiroId.Value.ToString()));
+        // O perfil da organização ativa vem primeiro: é o que o HttpTenantContext lê como perfil do usuário.
+        if (membroAtivo is not null)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, membroAtivo.Perfil.ToString()));
+            claims.Add(new Claim(ClaimOrganizacaoId, membroAtivo.OrganizacaoId.ToString()));
+            claims.Add(new Claim(ClaimParceiroId, membroAtivo.Id.ToString()));
+        }
+
+        if (usuario.EhAdminPlataforma)
+            claims.Add(new Claim(ClaimTypes.Role, Papeis.AdminPlataforma));
 
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256);
 

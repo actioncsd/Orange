@@ -22,8 +22,8 @@ public class ParceiroService(
         var organizacao = await organizacaoRepository.GetByIdAsync(tenantContext.OrganizacaoId, cancellationToken)
             ?? throw new DomainException("Organização não encontrada.");
 
-        if (await parceiroRepository.ExisteComCpfAsync(comando.Cpf, cancellationToken))
-            throw new DomainException("Já existe um parceiro cadastrado com este CPF.");
+        if (await parceiroRepository.ExisteComCpfAsync(organizacao.Id, comando.Cpf, cancellationToken))
+            throw new DomainException("Já existe um parceiro cadastrado com este CPF nesta organização.");
 
         var parceiro = Parceiro.Create(organizacao.Id, comando.Nome, comando.Cpf, comando.TipoContrato, comando.Funcao, comando.CustoHora);
         await parceiroRepository.AddAsync(parceiro, cancellationToken);

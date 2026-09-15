@@ -13,11 +13,12 @@ namespace ActionOrange.Infrastructure.Adapters.Startup;
 public static class AdminGeralSeeder
 {
     private const int TamanhoMinimoSenha = 8;
+    private const string CnpjOrganizacaoDemonstracao = "11.444.777/0001-61";
 
     /// <summary>
-    /// Cria o AdminGeral somente quando 'Bootstrap:AdminGeralEmail' e 'Bootstrap:AdminGeralSenha' estão configurados
-    /// (sem credenciais padrão). Usuários de demonstração só são criados quando <paramref name="incluirUsuariosDemonstracao"/>
-    /// é verdadeiro (ambiente de desenvolvimento), usando 'Bootstrap:SenhaUsuariosDemonstracao'.
+    /// Cria o administrador da plataforma somente quando 'Bootstrap:AdminGeralEmail' e 'Bootstrap:AdminGeralSenha' estão
+    /// configurados (sem credenciais padrão). Quando <paramref name="incluirUsuariosDemonstracao"/> é verdadeiro (ambiente de
+    /// desenvolvimento) e 'Bootstrap:SenhaUsuariosDemonstracao' está definida, cria também uma organização de demonstração.
     /// </summary>
     public static async Task SeedAsync(IServiceProvider services, bool incluirUsuariosDemonstracao, CancellationToken cancellationToken = default)
     {
@@ -27,64 +28,65 @@ public static class AdminGeralSeeder
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AdminGeralSeeder");
 
-        var jaExisteAdminGeral = await context.Usuarios.AnyAsync(u => u.Perfil == PerfilUsuario.AdminGeral, cancellationToken);
-        if (jaExisteAdminGeral)
+        await CriarAdminPlataformaAsync(context, passwordHasher, configuration, logger, cancellationToken);
+
+        var senhaDemonstracao = configuration["Bootstrap:SenhaUsuariosDemonstracao"];
+        if (incluirUsuariosDemonstracao && !string.IsNullOrWhiteSpace(senhaDemonstracao) && senhaDemonstracao.Length >= TamanhoMinimoSenha)
+            await CriarOrganizacaoDemonstracaoAsync(context, passwordHasher, senhaDemonstracao, logger, cancellationToken);
+    }
+
+    private static async Task CriarAdminPlataformaAsync(
+        AppDbContext context, IPasswordHasher passwordHasher, IConfiguration configuration, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await context.Usuarios.AnyAsync(u => u.EhAdminPlataforma, cancellationToken))
             return;
 
         var email = configuration["Bootstrap:AdminGeralEmail"];
-        var senhaAdminGeral = configuration["Bootstrap:AdminGeralSenha"];
+        var senha = configuration["Bootstrap:AdminGeralSenha"];
 
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(senhaAdminGeral) || senhaAdminGeral.Length < TamanhoMinimoSenha)
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(senha) || senha.Length < TamanhoMinimoSenha)
         {
             logger.LogWarning(
-                "Nenhum AdminGeral cadastrado. Defina 'Bootstrap:AdminGeralEmail' e 'Bootstrap:AdminGeralSenha' (mínimo {TamanhoMinimo} caracteres) para criá-lo na inicialização.",
+                "Nenhum administrador da plataforma cadastrado. Defina 'Bootstrap:AdminGeralEmail' e 'Bootstrap:AdminGeralSenha' (mínimo {TamanhoMinimo} caracteres) para criá-lo na inicialização.",
                 TamanhoMinimoSenha);
             return;
         }
 
-        var organizacao = await context.Organizacoes.FirstOrDefaultAsync(cancellationToken);
-        if (organizacao is null)
-        {
-            var dados = EnderecoContato.Create(
-                "Organização Raiz", "Organização Raiz (Sistema)", "N/A", "N/A", "N/A",
-                "00000-000", "SP", email, "00000000000");
-
-            organizacao = Organizacao.Create("11.444.777/0001-61", dados, 0);
-
-            await context.Organizacoes.AddAsync(organizacao, cancellationToken);
-        }
-
-        var adminGeral = Usuario.Create(
-            organizacao.Id, null, "Administrador Geral", email, passwordHasher.Hash(senhaAdminGeral), PerfilUsuario.AdminGeral);
-        await context.Usuarios.AddAsync(adminGeral, cancellationToken);
-
-        var senhaDemonstracao = configuration["Bootstrap:SenhaUsuariosDemonstracao"];
-        var criarDemonstracao = incluirUsuariosDemonstracao
-            && !string.IsNullOrWhiteSpace(senhaDemonstracao) && senhaDemonstracao.Length >= TamanhoMinimoSenha;
-
-        if (criarDemonstracao)
-            await AdicionarUsuariosDemonstracaoAsync(context, passwordHasher, organizacao, senhaDemonstracao!, cancellationToken);
-
+        await context.Usuarios.AddAsync(Usuario.CriarAdminPlataforma("Administrador Geral", email, passwordHasher.Hash(senha)), cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
-        logger.LogWarning(
-            "AdminGeral criado: {AdminGeralEmail}. Usuários de demonstração: {Demonstracao}.",
-            email, criarDemonstracao ? "camila.duarte@orange.com, bruno.ferreira@orange.com" : "não criados");
+        logger.LogWarning("Administrador da plataforma criado: {AdminGeralEmail}.", email);
     }
 
-    private static async Task AdicionarUsuariosDemonstracaoAsync(
-        AppDbContext context, IPasswordHasher passwordHasher, Organizacao organizacao, string senha, CancellationToken cancellationToken)
+    private static async Task CriarOrganizacaoDemonstracaoAsync(
+        AppDbContext context, IPasswordHasher passwordHasher, string senha, ILogger logger, CancellationToken cancellationToken)
     {
-        var administrador = Usuario.Create(
-            organizacao.Id, null, "Camila Duarte", "camila.duarte@orange.com", passwordHasher.Hash(senha), PerfilUsuario.Administrador);
-        await context.Usuarios.AddAsync(administrador, cancellationToken);
+        var cnpj = Cnpj.Create(CnpjOrganizacaoDemonstracao);
+        if (await context.Organizacoes.AnyAsync(o => o.Cnpj == cnpj, cancellationToken))
+            return;
 
-        var parceiroColaborador = Parceiro.Create(
-            organizacao.Id, "Bruno Ferreira", "529.982.247-25", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor, 0);
-        await context.Parceiros.AddAsync(parceiroColaborador, cancellationToken);
+        var dados = EnderecoContato.Create(
+            "Organização Demonstração", "Organização Demonstração Ltda", "N/A", "N/A", "N/A",
+            "00000-000", "SP", "demonstracao@orange.com", "00000000000");
+        var organizacao = Organizacao.Create(CnpjOrganizacaoDemonstracao, dados, 0);
 
-        var colaborador = Usuario.Create(
-            organizacao.Id, parceiroColaborador.Id, "Bruno Ferreira", "bruno.ferreira@orange.com", passwordHasher.Hash(senha), PerfilUsuario.Colaborador);
-        await context.Usuarios.AddAsync(colaborador, cancellationToken);
+        var camila = Usuario.Create("Camila Duarte", "camila.duarte@orange.com", passwordHasher.Hash(senha));
+        camila.RegistrarAcesso(organizacao.Id);
+        var administradora = Parceiro.Create(
+            organizacao.Id, "Camila Duarte", cpf: null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Administrativo, 0,
+            PerfilUsuario.Administrador, camila.Id);
+
+        var bruno = Usuario.Create("Bruno Ferreira", "bruno.ferreira@orange.com", passwordHasher.Hash(senha), "529.982.247-25");
+        bruno.RegistrarAcesso(organizacao.Id);
+        var colaborador = Parceiro.Create(
+            organizacao.Id, "Bruno Ferreira", "529.982.247-25", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor, 0,
+            PerfilUsuario.Colaborador, bruno.Id);
+
+        await context.Organizacoes.AddAsync(organizacao, cancellationToken);
+        await context.Usuarios.AddRangeAsync([camila, bruno], cancellationToken);
+        await context.Parceiros.AddRangeAsync([administradora, colaborador], cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        logger.LogWarning("Organização de demonstração criada com camila.duarte@orange.com (Administrador) e bruno.ferreira@orange.com (Colaborador).");
     }
 }

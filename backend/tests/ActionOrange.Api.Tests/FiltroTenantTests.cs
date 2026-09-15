@@ -10,14 +10,11 @@ namespace ActionOrange.Api.Tests;
 
 public class FiltroTenantTests
 {
-    // Usuario ainda carrega OrganizacaoId, mas é consultado no login (anônimo) e vira identidade global na Fase 2.
-    private static readonly Type[] EntidadesForaDoFiltro = [typeof(Usuario)];
-
     private sealed class TenantFixo(Guid organizacaoId) : ITenantContext
     {
         public Guid OrganizacaoId { get; } = organizacaoId;
         public Guid? ParceiroId => null;
-        public PerfilUsuario Perfil => PerfilUsuario.Administrador;
+        public PerfilUsuario? Perfil => PerfilUsuario.Administrador;
         public bool EhAdminGeral => false;
     }
 
@@ -30,7 +27,7 @@ public class FiltroTenantTests
     {
         var entidadesSemMarcacao = typeof(Organizacao).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && t.GetProperty(nameof(ITenantEntity.OrganizacaoId)) is not null)
-            .Where(t => !typeof(ITenantEntity).IsAssignableFrom(t) && !EntidadesForaDoFiltro.Contains(t))
+            .Where(t => !typeof(ITenantEntity).IsAssignableFrom(t))
             .Select(t => t.Name)
             .ToList();
 

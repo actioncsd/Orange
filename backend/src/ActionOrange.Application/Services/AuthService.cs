@@ -13,6 +13,7 @@ namespace ActionOrange.Application.Services;
 public class AuthService(
     IUsuarioRepository usuarioRepository,
     IOrganizacaoRepository organizacaoRepository,
+    IParceiroRepository parceiroRepository,
     IPasswordHasher passwordHasher,
     ITokenGenerator tokenGenerator,
     IUnitOfWork unitOfWork,
@@ -25,9 +26,23 @@ public class AuthService(
         if (usuario is null || !usuario.Ativo || !passwordHasher.Verify(comando.Senha, usuario.SenhaHash))
             throw new DomainException("Email ou senha inválidos.");
 
-        var token = tokenGenerator.Generate(usuario);
+        var vinculos = await parceiroRepository.ListarVinculosAtivosDoUsuarioAsync(usuario.Id, cancellationToken);
 
-        return new LoginResultDto(token.Token, token.ExpiraEm, mapper.Map<UsuarioDto>(usuario));
+        if (vinculos.Count == 0 && !usuario.EhAdminPlataforma)
+            throw new DomainException("Seu acesso não está vinculado a nenhuma organização ativa.");
+
+        var membroAtivo = vinculos.FirstOrDefault(v => v.OrganizacaoId == usuario.UltimaOrganizacaoId) ?? vinculos.FirstOrDefault();
+
+        if (membroAtivo is not null && membroAtivo.OrganizacaoId != usuario.UltimaOrganizacaoId)
+        {
+            usuario.RegistrarAcesso(membroAtivo.OrganizacaoId);
+            await usuarioRepository.UpdateAsync(usuario, cancellationToken);
+            await unitOfWork.SalvarAsync(cancellationToken);
+        }
+
+        var token = tokenGenerator.Generate(usuario, membroAtivo);
+
+        return new LoginResultDto(token.Token, token.ExpiraEm, UsuarioDto.De(usuario, membroAtivo));
     }
 
     public async Task<CadastroOrganizacaoResultDto> CadastrarOrganizacaoAsync(CadastrarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
@@ -48,13 +63,23 @@ public class AuthService(
             comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
 
         var organizacao = Organizacao.Create(comando.Cnpj, dados, comando.PercentualImposto);
-        var administrador = Usuario.Create(
-            organizacao.Id, null, comando.NomeAdministrador, emailAdministrador, passwordHasher.Hash(comando.Senha), PerfilUsuario.Administrador);
+        var usuario = Usuario.Create(comando.NomeAdministrador, emailAdministrador, passwordHasher.Hash(comando.Senha));
+
+        // Quem cria a organização entra como membro Administrador (função administrativa: não aponta horas).
+        var administrador = Parceiro.Create(
+            organizacao.Id, NomeDoMembro(comando.NomeAdministrador), cpf: null, TipoContratoParceiro.CltPj8Horas,
+            FuncaoParceiro.Administrativo, custoHora: 0m, PerfilUsuario.Administrador, usuario.Id);
+
+        usuario.RegistrarAcesso(organizacao.Id);
 
         await organizacaoRepository.AddAsync(organizacao, cancellationToken);
-        await usuarioRepository.AddAsync(administrador, cancellationToken);
+        await usuarioRepository.AddAsync(usuario, cancellationToken);
+        await parceiroRepository.AddAsync(administrador, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
 
-        return new CadastroOrganizacaoResultDto(mapper.Map<OrganizacaoDto>(organizacao), mapper.Map<UsuarioDto>(administrador));
+        return new CadastroOrganizacaoResultDto(mapper.Map<OrganizacaoDto>(organizacao), UsuarioDto.De(usuario, administrador));
     }
+
+    // O nome do parceiro tem limite menor que o do usuário.
+    private static string NomeDoMembro(string nome) => nome.Length <= 40 ? nome : nome[..40];
 }

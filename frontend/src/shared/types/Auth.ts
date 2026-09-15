@@ -4,7 +4,8 @@ export type Perfil = 'AdminGeral' | (typeof PERFIS)[number];
 
 export interface UsuarioAutenticado {
   id: string;
-  organizacaoId: string;
+  /** Organização ativa da sessão; nula para o administrador da plataforma sem vínculo. */
+  organizacaoId: string | null;
   parceiroId: string | null;
   nome: string;
   email: string;

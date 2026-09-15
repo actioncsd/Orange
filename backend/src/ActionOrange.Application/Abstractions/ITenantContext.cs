@@ -7,7 +7,8 @@ public interface ITenantContext
 {
     Guid OrganizacaoId { get; }
     Guid? ParceiroId { get; }
-    PerfilUsuario Perfil { get; }
+    /// <summary>Perfil do membro na organização ativa; nulo quando não há organização selecionada.</summary>
+    PerfilUsuario? Perfil { get; }
 
     bool EhAdminGeral { get; }
 

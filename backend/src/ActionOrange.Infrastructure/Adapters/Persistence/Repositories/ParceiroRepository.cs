@@ -20,11 +20,23 @@ public class ParceiroRepository(AppDbContext context) : IParceiroRepository
     public async Task<Parceiro?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Parceiros.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-    // Ignora o filtro de tenant porque o CPF é único em todo o banco (índice global); retorna só um booleano.
-    public async Task<bool> ExisteComCpfAsync(string cpf, CancellationToken cancellationToken = default)
+    public async Task<Parceiro?> GetByUsuarioIdAsync(Guid usuarioId, CancellationToken cancellationToken = default)
+        => await context.Parceiros.FirstOrDefaultAsync(x => x.UsuarioId == usuarioId, cancellationToken);
+
+    // Ignora o filtro de tenant: o login é anônimo e precisa conhecer as organizações do usuário.
+    public async Task<IReadOnlyList<Parceiro>> ListarVinculosAtivosDoUsuarioAsync(Guid usuarioId, CancellationToken cancellationToken = default)
+        => await context.Parceiros.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.UsuarioId == usuarioId && x.Ativo)
+            .Where(x => context.Organizacoes.Any(o => o.Id == x.OrganizacaoId && o.Ativo))
+            .OrderBy(x => x.DataEntrada)
+            .ToListAsync(cancellationToken);
+
+    // Ignora o filtro de tenant porque o aceite de convite é anônimo; a organização é informada explicitamente.
+    public async Task<bool> ExisteComCpfAsync(Guid organizacaoId, string cpf, CancellationToken cancellationToken = default)
     {
         var valorCpf = Cpf.Create(cpf);
-        return await context.Parceiros.IgnoreQueryFilters().AnyAsync(x => x.Cpf == valorCpf, cancellationToken);
+        return await context.Parceiros.IgnoreQueryFilters()
+            .AnyAsync(x => x.OrganizacaoId == organizacaoId && x.Cpf == valorCpf, cancellationToken);
     }
 
     public async Task<IReadOnlyList<Parceiro>> SearchAsync(FiltroParceiro filtro, CancellationToken cancellationToken = default)

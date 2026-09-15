@@ -45,7 +45,7 @@ public class MappingProfile : Profile
             .ForMember(d => d.Telefone, opt => opt.MapFrom(s => s.Telefone.Value));
 
         CreateMap<Parceiro, ParceiroDto>()
-            .ForMember(d => d.Cpf, opt => opt.MapFrom(s => s.Cpf.Value))
+            .ForMember(d => d.Cpf, opt => opt.MapFrom(s => s.Cpf != null ? s.Cpf.Value : string.Empty))
             .ForMember(d => d.TipoContrato, opt => opt.MapFrom(s => s.TipoContrato.ToString()))
             .ForMember(d => d.Funcao, opt => opt.MapFrom(s => s.Funcao.ToString()));
 
@@ -55,9 +55,5 @@ public class MappingProfile : Profile
         CreateMap<PlanejamentoProjeto, PlanejamentoProjetoDto>();
 
         CreateMap<ApontamentoProjeto, ApontamentoProjetoDto>();
-
-        CreateMap<Usuario, UsuarioDto>()
-            .ForMember(d => d.Email, opt => opt.MapFrom(s => s.Email.Value))
-            .ForMember(d => d.Perfil, opt => opt.MapFrom(s => s.Perfil.ToString()));
     }
 }

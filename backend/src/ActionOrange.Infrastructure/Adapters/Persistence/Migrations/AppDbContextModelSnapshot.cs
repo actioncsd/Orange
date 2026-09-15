@@ -191,6 +191,9 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Bairro")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -266,13 +269,15 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<string>("Cpf")
-                        .IsRequired()
                         .HasMaxLength(14)
                         .HasColumnType("character varying(14)")
                         .HasColumnName("cpf");
 
                     b.Property<decimal>("CustoHora")
                         .HasColumnType("numeric(16,2)");
+
+                    b.Property<DateTime>("DataEntrada")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Funcao")
                         .IsRequired()
@@ -287,17 +292,32 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.Property<Guid>("OrganizacaoId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Perfil")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("TipoContrato")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Cpf")
-                        .IsUnique();
-
                     b.HasIndex("OrganizacaoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("OrganizacaoId", "Cpf")
+                        .IsUnique()
+                        .HasFilter("cpf IS NOT NULL");
+
+                    b.HasIndex("OrganizacaoId", "UsuarioId")
+                        .IsUnique()
+                        .HasFilter("\"UsuarioId\" IS NOT NULL");
 
                     b.ToTable("parceiros", (string)null);
                 });
@@ -410,6 +430,14 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Cpf")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("cpf");
+
+                    b.Property<bool>("EhAdminPlataforma")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -421,16 +449,8 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<Guid>("OrganizacaoId")
+                    b.Property<Guid>("SecurityStamp")
                         .HasColumnType("uuid");
-
-                    b.Property<Guid?>("ParceiroId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Perfil")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("SenhaHash")
                         .IsRequired()
@@ -438,12 +458,17 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("senha_hash");
 
+                    b.Property<Guid?>("UltimaOrganizacaoId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("Cpf")
+                        .IsUnique()
+                        .HasFilter("cpf IS NOT NULL");
 
                     b.HasIndex("Email")
                         .IsUnique();
-
-                    b.HasIndex("OrganizacaoId");
 
                     b.ToTable("usuarios", (string)null);
                 });

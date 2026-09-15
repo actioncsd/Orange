@@ -39,8 +39,7 @@ public class ConviteParceiroServiceTests
         _usuarioRepositoryMock.Object, _planejamentoRepositoryMock.Object, _passwordHasherMock.Object,
         _tokenGeneratorMock.Object, _secureTokenGeneratorMock.Object, _emailSenderMock.Object,
         _dateProviderMock.Object, _unitOfWorkMock.Object, _tenantContext,
-        Options.Create(new ConviteParceiroOptions { ValidadeHoras = 48, UrlCadastro = "http://localhost:5173/cadastro-parceiro" }),
-        TestMapper.Create());
+        Options.Create(new ConviteParceiroOptions { ValidadeHoras = 48, UrlCadastro = "http://localhost:5173/cadastro-parceiro" }));
 
     private Projeto CriarProjeto(Guid organizacaoId) => Projeto.Create(
         organizacaoId, Guid.NewGuid(), "PRJ-2026", "Projeto Redesign Mobile", "Descrição", Guid.NewGuid(),
@@ -68,7 +67,7 @@ public class ConviteParceiroServiceTests
         var projeto = CriarProjeto(_tenantContext.OrganizacaoId);
         _projetoRepositoryMock.Setup(r => r.GetByIdAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync("existente@empresa.com.br", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Usuario.Create(projeto.OrganizacaoId, null, "Existente", "existente@empresa.com.br", "hash", PerfilUsuario.Colaborador));
+            .ReturnsAsync(Usuario.Create("Existente", "existente@empresa.com.br", "hash"));
 
         await Assert.ThrowsAsync<DomainException>(() =>
             CriarService().EnviarAsync(new EnviarConviteParceiroCommand(projeto.Id, "existente@empresa.com.br")));
@@ -107,7 +106,7 @@ public class ConviteParceiroServiceTests
         _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync("parceiro@empresa.com.br", It.IsAny<CancellationToken>())).ReturnsAsync((Usuario?)null);
         _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash-senha");
-        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
+        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>(), It.IsAny<Parceiro?>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
 
         var comando = new AceitarConviteParceiroCommand(
             "token-x", "Fulano da Silva", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaForte123");
@@ -139,7 +138,7 @@ public class ConviteParceiroServiceTests
 
         _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
         _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
-        _parceiroRepositoryMock.Setup(r => r.ExisteComCpfAsync("111.444.777-35", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _parceiroRepositoryMock.Setup(r => r.ExisteComCpfAsync(projeto.OrganizacaoId, "111.444.777-35", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         await Assert.ThrowsAsync<DomainException>(() => CriarService().AceitarAsync(new AceitarConviteParceiroCommand(
             "token-x", "Fulano", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaForte123")));
@@ -157,7 +156,7 @@ public class ConviteParceiroServiceTests
         _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
         _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _passwordHasherMock.Setup(p => p.Hash(It.IsAny<string>())).Returns("hash-senha");
-        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
+        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>(), It.IsAny<Parceiro?>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
 
         Parceiro? parceiroCriado = null;
         Usuario? usuarioCriado = null;
@@ -173,6 +172,9 @@ public class ConviteParceiroServiceTests
         Assert.NotNull(usuarioCriado);
         Assert.Equal(FuncaoParceiro.Desenvolvedor, parceiroCriado!.Funcao);
         Assert.Equal(0m, parceiroCriado.CustoHora);
-        Assert.Equal(PerfilUsuario.Colaborador, usuarioCriado!.Perfil);
+        Assert.Equal(PerfilUsuario.Colaborador, parceiroCriado.Perfil);
+        Assert.Equal(usuarioCriado!.Id, parceiroCriado.UsuarioId);
+        Assert.Equal("111.444.777-35", usuarioCriado.Cpf!.Value);
+        Assert.Equal(projeto.OrganizacaoId, usuarioCriado.UltimaOrganizacaoId);
     }
 }

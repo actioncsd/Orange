@@ -8,7 +8,6 @@ using ActionOrange.Application.Templates;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
-using AutoMapper;
 using Microsoft.Extensions.Options;
 
 namespace ActionOrange.Application.Services;
@@ -26,8 +25,7 @@ public class ConviteParceiroService(
     IDateProvider dateProvider,
     IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
-    IOptions<ConviteParceiroOptions> opcoes,
-    IMapper mapper) : IConviteParceiroService
+    IOptions<ConviteParceiroOptions> opcoes) : IConviteParceiroService
 {
     private const int DiasUteisPadraoPorMes = 22;
     private const int HorasPadraoConsultorPontual = 40;
@@ -119,16 +117,20 @@ public class ConviteParceiroService(
         if (await usuarioRepository.GetByEmailAsync(convite.Email.Value, cancellationToken) is not null)
             throw new DomainException("Já existe um usuário cadastrado com este e-mail.");
 
-        if (await parceiroRepository.ExisteComCpfAsync(comando.Cpf, cancellationToken))
-            throw new DomainException("Já existe um parceiro cadastrado com este CPF.");
+        if (await usuarioRepository.ExisteComCpfAsync(comando.Cpf, cancellationToken))
+            throw new DomainException("Já existe um usuário cadastrado com este CPF.");
+
+        if (await parceiroRepository.ExisteComCpfAsync(convite.OrganizacaoId, comando.Cpf, cancellationToken))
+            throw new DomainException("Já existe um parceiro cadastrado com este CPF nesta organização.");
+
+        var usuario = Usuario.Create(comando.Nome, convite.Email.Value, passwordHasher.Hash(comando.Senha), comando.Cpf);
 
         // Função, custo/hora e perfil não vêm do convidado: são definidos pela organização (o Administrador ajusta depois).
         var parceiro = Parceiro.Create(
-            convite.OrganizacaoId, comando.Nome, comando.Cpf, comando.TipoContrato, FuncaoPadraoConvidado, CustoHoraPadraoConvidado);
+            convite.OrganizacaoId, comando.Nome, comando.Cpf, comando.TipoContrato, FuncaoPadraoConvidado, CustoHoraPadraoConvidado,
+            PerfilUsuario.Colaborador, usuario.Id);
 
-        var usuario = Usuario.Create(
-            convite.OrganizacaoId, parceiro.Id, comando.Nome, convite.Email.Value,
-            passwordHasher.Hash(comando.Senha), PerfilUsuario.Colaborador);
+        usuario.RegistrarAcesso(convite.OrganizacaoId);
 
         var planejamento = PlanejamentoProjeto.Create(
             convite.OrganizacaoId, projeto.Id, parceiro.Id, HorasPlanejadasIniciais(comando.TipoContrato), parceiro.CustoHora);
@@ -141,8 +143,8 @@ public class ConviteParceiroService(
         await conviteRepository.UpdateAsync(convite, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
 
-        var tokenGerado = tokenGenerator.Generate(usuario);
-        return new LoginResultDto(tokenGerado.Token, tokenGerado.ExpiraEm, mapper.Map<UsuarioDto>(usuario));
+        var tokenGerado = tokenGenerator.Generate(usuario, parceiro);
+        return new LoginResultDto(tokenGerado.Token, tokenGerado.ExpiraEm, UsuarioDto.De(usuario, parceiro));
     }
 
     private async Task EnviarEmailConviteAsync(ConviteParceiro convite, Projeto projeto, CancellationToken cancellationToken)

@@ -38,4 +38,48 @@ public class ParceiroTests
         Assert.Equal(FuncaoParceiro.Qa, parceiro.Funcao);
         Assert.Equal(30m, parceiro.CustoHora);
     }
+
+    [Fact]
+    public void Create_SemPerfilInformado_ShouldSerColaboradorSemAcesso()
+    {
+        var parceiro = CriarParceiro();
+
+        Assert.Equal(PerfilUsuario.Colaborador, parceiro.Perfil);
+        Assert.Null(parceiro.UsuarioId);
+    }
+
+    [Fact]
+    public void Create_ComoMembroSemCpf_ShouldSucceed()
+    {
+        var usuarioId = Guid.NewGuid();
+
+        var membro = Parceiro.Create(
+            Guid.NewGuid(), "Admin", cpf: null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Administrativo, 0m,
+            PerfilUsuario.Administrador, usuarioId);
+
+        Assert.Null(membro.Cpf);
+        Assert.Equal(usuarioId, membro.UsuarioId);
+        Assert.Equal(PerfilUsuario.Administrador, membro.Perfil);
+    }
+
+    [Fact]
+    public void VincularUsuario_QuandoJaVinculadoAOutroUsuario_ShouldThrowDomainException()
+    {
+        var parceiro = CriarParceiro();
+        parceiro.VincularUsuario(Guid.NewGuid());
+
+        Assert.Throws<ActionOrange.Domain.Exceptions.DomainException>(() => parceiro.VincularUsuario(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void VincularUsuario_ComMesmoUsuario_ShouldSerIdempotente()
+    {
+        var parceiro = CriarParceiro();
+        var usuarioId = Guid.NewGuid();
+
+        parceiro.VincularUsuario(usuarioId);
+        parceiro.VincularUsuario(usuarioId);
+
+        Assert.Equal(usuarioId, parceiro.UsuarioId);
+    }
 }

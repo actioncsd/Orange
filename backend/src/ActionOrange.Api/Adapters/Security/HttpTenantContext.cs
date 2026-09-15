@@ -8,7 +8,7 @@ namespace ActionOrange.Api.Adapters.Security;
 
 public class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : ITenantContext
 {
-    private System.Security.Claims.ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;
+    private ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;
 
     public Guid OrganizacaoId
     {
@@ -28,14 +28,22 @@ public class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : ITena
         }
     }
 
-    public PerfilUsuario Perfil
+    // Perfil do membro na organização ativa; nulo quando não há organização selecionada (ex.: admin da plataforma).
+    public PerfilUsuario? Perfil
     {
         get
         {
-            var valor = User?.FindFirstValue(System.Security.Claims.ClaimTypes.Role);
-            return Enum.TryParse<PerfilUsuario>(valor, out var perfil) ? perfil : PerfilUsuario.Colaborador;
+            var perfis = User?.FindAll(ClaimTypes.Role).Select(c => c.Value) ?? [];
+
+            foreach (var valor in perfis)
+            {
+                if (Enum.TryParse<PerfilUsuario>(valor, out var perfil) && Enum.IsDefined(perfil))
+                    return perfil;
+            }
+
+            return null;
         }
     }
 
-    public bool EhAdminGeral => Perfil == PerfilUsuario.AdminGeral;
+    public bool EhAdminGeral => User?.IsInRole(Papeis.AdminPlataforma) ?? false;
 }
