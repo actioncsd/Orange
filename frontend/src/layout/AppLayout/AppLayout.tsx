@@ -14,6 +14,7 @@ const TITULOS: Record<string, string> = {
   '/contas': 'Contas',
   '/organizacao': 'Organização',
   '/organizacoes/nova': 'Nova organização',
+  '/plataforma': 'Plataforma',
 };
 
 function tituloDaRota(caminho: string): string {

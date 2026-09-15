@@ -1,6 +1,7 @@
 export const PERFIS = ['Administrador', 'Gestor', 'Colaborador'] as const;
 
-export type Perfil = 'AdminGeral' | (typeof PERFIS)[number];
+/** Perfil do membro dentro de uma organização. Admin da plataforma não é perfil: é a flag `ehAdminPlataforma` da sessão. */
+export type Perfil = (typeof PERFIS)[number];
 
 export interface UsuarioAutenticado {
   id: string;
@@ -9,8 +10,8 @@ export interface UsuarioAutenticado {
   parceiroId: string | null;
   nome: string;
   email: string;
-  /** Perfil na organização ativa. */
-  perfil: Perfil;
+  /** Perfil na organização ativa; nulo quando não há organização selecionada. */
+  perfil: Perfil | null;
 }
 
 export interface OrganizacaoDaSessao {

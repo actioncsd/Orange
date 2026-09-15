@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IConviteRepository, ConviteRepository>();
         services.AddScoped<IMinhaAreaRepository, MinhaAreaRepository>();
+        services.AddScoped<IPlataformaRepository, PlataformaRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         services.AddSingleton<IDateProvider, SystemDateProvider>();

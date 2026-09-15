@@ -3,23 +3,19 @@ import { ContaForm } from './components/ContaForm/ContaForm';
 import type { ContaFormValues } from './components/ContaForm/ContaForm';
 import { ContasList } from './components/ContasList/ContasList';
 import { contasService } from '../../shared/services/contasService';
-import { organizacoesService } from '../../shared/services/organizacoesService';
 import type { Conta } from '../../shared/types/Conta';
 import { FiltroToolbar } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import type { FiltroStatus } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog/ConfirmDialog';
 import { Spinner } from '../../shared/components/Spinner/Spinner';
 import { statusParaAtivo } from '../../shared/utils/filtroStatus';
+import { mensagemDeErro } from '../../shared/utils/erroApi';
 import { useDebouncedValue } from '../../shared/hooks/useDebouncedValue';
 import { useToast } from '../../shared/context/ToastContext';
-import { useAuth } from '../../shared/context/AuthContext';
 
 export function Contas() {
-  const { usuario } = useAuth();
-  const ehAdminGeral = usuario?.perfil === 'AdminGeral';
   const { mostrarSucesso, mostrarErro } = useToast();
   const [contas, setContas] = useState<Conta[]>([]);
-  const [organizacoes, setOrganizacoes] = useState<Record<string, string> | undefined>(undefined);
   const [busca, setBusca] = useState('');
   const [status, setStatus] = useState<FiltroStatus>('ativos');
   const buscaDebounced = useDebouncedValue(busca);
@@ -44,13 +40,6 @@ export function Contas() {
   useEffect(() => {
     carregar();
   }, [carregar]);
-
-  useEffect(() => {
-    if (!ehAdminGeral) return;
-    organizacoesService.list()
-      .then((lista) => setOrganizacoes(Object.fromEntries(lista.map((org) => [org.id, org.nome]))))
-      .catch(() => setOrganizacoes({}));
-  }, [ehAdminGeral]);
 
   function abrirNovo() {
     setContaEmEdicao(null);
@@ -79,8 +68,9 @@ export function Contas() {
       }
       fecharForm();
       await carregar();
-    } catch {
-      mostrarErro('Não foi possível salvar a conta. Verifique os dados informados.');
+    } catch (erro) {
+      // Mostra a regra violada (ex.: CNPJ já cadastrado nesta organização) quando a API informa.
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível salvar a conta. Verifique os dados informados.'));
     } finally {
       setSalvando(false);
     }
@@ -132,7 +122,6 @@ export function Contas() {
           ? <Spinner bloco rotulo="Carregando contas..." />
           : <ContasList
               contas={contas}
-              organizacoes={organizacoes}
               onEditar={abrirEdicao}
               onAtivar={setContaParaAlternar}
               onInativar={setContaParaAlternar}

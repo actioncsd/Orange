@@ -16,7 +16,8 @@ function iniciais(nome: string): string {
 }
 
 export function Topbar({ titulo, onAbrirMenu }: TopbarProps) {
-  const { usuario, logout } = useAuth();
+  const { usuario, ehAdminPlataforma, logout } = useAuth();
+  const papel = usuario?.perfil ?? (ehAdminPlataforma ? 'Admin da plataforma' : '');
   const { tema, alternarTema } = useTheme();
   const [menuAberto, setMenuAberto] = useState(false);
 
@@ -47,7 +48,7 @@ export function Topbar({ titulo, onAbrirMenu }: TopbarProps) {
             </span>
             <span className="d-none d-sm-flex flex-column align-items-start lh-sm">
               <span className="fw-semibold small">{usuario?.nome}</span>
-              <span className="text-muted" style={{ fontSize: '0.7rem' }}>{usuario?.perfil}</span>
+              <span className="text-muted" style={{ fontSize: '0.7rem' }}>{papel}</span>
             </span>
           </button>
 

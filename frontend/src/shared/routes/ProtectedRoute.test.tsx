@@ -7,11 +7,15 @@ import type { UsuarioAutenticado } from '../types/Auth';
 
 vi.mock('../context/AuthContext');
 
-function mockAuth(usuario: UsuarioAutenticado | null, carregando = false) {
+const colaborador: UsuarioAutenticado = { id: 'u1', organizacaoId: 'o1', parceiroId: 'p1', nome: 'Colaborador', email: 'c@a.com', perfil: 'Colaborador' };
+const administrador: UsuarioAutenticado = { id: 'u1', organizacaoId: 'o1', parceiroId: null, nome: 'Admin', email: 'a@a.com', perfil: 'Administrador' };
+const adminPlataformaSemOrganizacao: UsuarioAutenticado = { id: 'u9', organizacaoId: null, parceiroId: null, nome: 'Plataforma', email: 'p@a.com', perfil: null };
+
+function mockAuth(usuario: UsuarioAutenticado | null, { carregando = false, ehAdminPlataforma = false } = {}) {
   vi.mocked(useAuth).mockReturnValue({
     usuario,
     organizacoes: [],
-    ehAdminPlataforma: false,
+    ehAdminPlataforma,
     isAuthenticated: usuario !== null,
     carregando,
     login: vi.fn(),
@@ -21,14 +25,19 @@ function mockAuth(usuario: UsuarioAutenticado | null, carregando = false) {
   });
 }
 
-function renderComRota() {
+function renderComRota(caminho = '/privado') {
   return render(
-    <MemoryRouter initialEntries={['/privado']}>
+    <MemoryRouter initialEntries={[caminho]}>
       <Routes>
         <Route path="/login" element={<div>Tela de Login</div>} />
-        <Route path="/" element={<div>Home</div>} />
+        <Route element={<ProtectedRoute exigeOrganizacao />}>
+          <Route path="/" element={<div>Home</div>} />
+        </Route>
         <Route element={<ProtectedRoute perfisPermitidos={['Administrador']} />}>
           <Route path="/privado" element={<div>Area Privada</div>} />
+        </Route>
+        <Route element={<ProtectedRoute exigeAdminPlataforma />}>
+          <Route path="/plataforma" element={<div>Backoffice</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -37,7 +46,7 @@ function renderComRota() {
 
 describe('ProtectedRoute', () => {
   it('should not redirect while the session is still loading', () => {
-    mockAuth(null, true);
+    mockAuth(null, { carregando: true });
 
     renderComRota();
 
@@ -54,7 +63,7 @@ describe('ProtectedRoute', () => {
   });
 
   it('should redirect to home when the profile in the active organization is not allowed', () => {
-    mockAuth({ id: 'u1', organizacaoId: 'o1', parceiroId: 'p1', nome: 'Colaborador', email: 'c@a.com', perfil: 'Colaborador' });
+    mockAuth(colaborador);
 
     renderComRota();
 
@@ -62,10 +71,26 @@ describe('ProtectedRoute', () => {
   });
 
   it('should render the route when the profile is allowed', () => {
-    mockAuth({ id: 'u1', organizacaoId: 'o1', parceiroId: null, nome: 'Admin', email: 'a@a.com', perfil: 'Administrador' });
+    mockAuth(administrador);
 
     renderComRota();
 
     expect(screen.getByText('Area Privada')).toBeInTheDocument();
+  });
+
+  it('should send a platform admin without organization to the backoffice instead of organization pages', () => {
+    mockAuth(adminPlataformaSemOrganizacao, { ehAdminPlataforma: true });
+
+    renderComRota('/');
+
+    expect(screen.getByText('Backoffice')).toBeInTheDocument();
+  });
+
+  it('should keep the backoffice away from organization members', () => {
+    mockAuth(administrador);
+
+    renderComRota('/plataforma');
+
+    expect(screen.getByText('Home')).toBeInTheDocument();
   });
 });

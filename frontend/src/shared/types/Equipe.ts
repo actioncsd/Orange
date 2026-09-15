@@ -1,7 +1,7 @@
 import type { Perfil } from './Auth';
 import type { FuncaoParceiro, TipoContratoParceiro } from './Parceiro';
 
-export type PerfilDeOrganizacao = Exclude<Perfil, 'AdminGeral'>;
+export type PerfilDeOrganizacao = Perfil;
 
 /** Membro da organização ativa. Sem acesso = parceiro cadastrado antes dos convites, que precisa ser convidado. */
 export interface MembroEquipe {

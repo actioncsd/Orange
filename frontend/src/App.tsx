@@ -17,8 +17,7 @@ import { Contas } from './pages/Contas/Contas';
 import { Organizacao } from './pages/Organizacao/Organizacao';
 import { Relatorios } from './pages/Relatorios/Relatorios';
 import { NovaOrganizacao } from './pages/NovaOrganizacao/NovaOrganizacao';
-
-const TODOS_OS_PERFIS = ['AdminGeral', 'Administrador', 'Gestor', 'Colaborador'] as const;
+import { Plataforma } from './pages/Plataforma/Plataforma';
 
 function App() {
   return (
@@ -33,13 +32,21 @@ function App() {
               {/* Links de convites enviados antes da Fase 4 apontam para esta rota. */}
               <Route path="/cadastro-parceiro" element={<AceitarConvite />} />
 
-              <Route element={<ProtectedRoute perfisPermitidos={[...TODOS_OS_PERFIS]} />}>
+              <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
-                  <Route path="/" element={<Apontamentos />} />
-                  <Route path="/meus-projetos" element={<MeusProjetos />} />
-                  <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="/relatorios" element={<Relatorios />} />
                   <Route path="/organizacoes/nova" element={<NovaOrganizacao />} />
+
+                  {/* Backoffice: não depende de organização ativa. */}
+                  <Route element={<ProtectedRoute exigeAdminPlataforma />}>
+                    <Route path="/plataforma" element={<Plataforma />} />
+                  </Route>
+
+                  <Route element={<ProtectedRoute exigeOrganizacao />}>
+                    <Route path="/" element={<Apontamentos />} />
+                    <Route path="/meus-projetos" element={<MeusProjetos />} />
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/relatorios" element={<Relatorios />} />
+                  </Route>
 
                   {/* O Gestor gerencia a equipe dos projetos em que é o gerente responsável. */}
                   <Route element={<ProtectedRoute perfisPermitidos={['Administrador', 'Gestor']} />}>
@@ -47,13 +54,10 @@ function App() {
                     <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
                   </Route>
 
-                  <Route element={<ProtectedRoute perfisPermitidos={['AdminGeral', 'Administrador']} />}>
-                    <Route path="/organizacao" element={<Organizacao />} />
-                  </Route>
-
                   <Route element={<ProtectedRoute perfisPermitidos={['Administrador']} />}>
                     <Route path="/equipe" element={<Equipe />} />
                     <Route path="/contas" element={<Contas />} />
+                    <Route path="/organizacao" element={<Organizacao />} />
                     {/* Endereços antigos: Parceiros e Usuários viraram a Equipe da organização. */}
                     <Route path="/parceiros" element={<Navigate to="/equipe" replace />} />
                     <Route path="/usuarios" element={<Navigate to="/equipe" replace />} />

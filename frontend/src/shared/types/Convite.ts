@@ -23,7 +23,7 @@ export interface Convite {
 /** Condições definidas por quem convida; o convidado não escolhe nenhuma delas. */
 export interface EnviarConviteInput {
   email: string;
-  perfil: Exclude<Perfil, 'AdminGeral'>;
+  perfil: Perfil;
   funcao: FuncaoParceiro;
   tipoContrato: TipoContratoParceiro;
   custoHora: number;

@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import type { IconType } from 'react-icons';
-import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers } from 'react-icons/fi';
+import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield } from 'react-icons/fi';
 import { useAuth } from '../../shared/context/AuthContext';
+import { PERFIS } from '../../shared/types/Auth';
 import type { Perfil } from '../../shared/types/Auth';
 import styles from './Sidebar.module.css';
 
@@ -9,42 +10,62 @@ interface NavItem {
   to: string;
   label: string;
   Icon: IconType;
-  perfis: Perfil[];
+  perfis: readonly Perfil[];
 }
 
-const TODOS: Perfil[] = ['AdminGeral', 'Administrador', 'Gestor', 'Colaborador'];
+interface Secao {
+  titulo: string;
+  descricao: string;
+  itens: NavItem[];
+  /** Seções de organização só aparecem com uma organização ativa; a da plataforma, só para o admin da plataforma. */
+  tipo: 'organizacao' | 'plataforma';
+}
 
-const SECOES: { titulo: string; descricao: string; itens: NavItem[] }[] = [
+const SECOES: Secao[] = [
   {
     // Consolidada entre todas as organizações do usuário.
     titulo: 'Minha área',
     descricao: 'Todas as suas organizações',
+    tipo: 'organizacao',
     itens: [
-      { to: '/', label: 'Apontamentos', Icon: FiClock, perfis: TODOS },
-      { to: '/meus-projetos', label: 'Meus Projetos', Icon: FiLayers, perfis: TODOS },
+      { to: '/', label: 'Apontamentos', Icon: FiClock, perfis: PERFIS },
+      { to: '/meus-projetos', label: 'Meus Projetos', Icon: FiLayers, perfis: PERFIS },
     ],
   },
   {
     // Dados da organização selecionada no topo.
     titulo: 'Gestão',
     descricao: 'Organização ativa',
+    tipo: 'organizacao',
     itens: [
-      { to: '/dashboard', label: 'Dashboard', Icon: FiBarChart2, perfis: TODOS },
-      { to: '/relatorios', label: 'Relatórios', Icon: FiFileText, perfis: TODOS },
+      { to: '/dashboard', label: 'Dashboard', Icon: FiBarChart2, perfis: PERFIS },
+      { to: '/relatorios', label: 'Relatórios', Icon: FiFileText, perfis: PERFIS },
       { to: '/projetos', label: 'Projetos', Icon: FiFolder, perfis: ['Administrador', 'Gestor'] },
       { to: '/equipe', label: 'Equipe', Icon: FiUsers, perfis: ['Administrador'] },
       { to: '/contas', label: 'Contas', Icon: FiBriefcase, perfis: ['Administrador'] },
-      { to: '/organizacao', label: 'Organização', Icon: FiHome, perfis: ['AdminGeral', 'Administrador'] },
+      { to: '/organizacao', label: 'Organização', Icon: FiHome, perfis: ['Administrador'] },
     ],
+  },
+  {
+    titulo: 'Plataforma',
+    descricao: 'Backoffice da plataforma',
+    tipo: 'plataforma',
+    itens: [{ to: '/plataforma', label: 'Organizações', Icon: FiShield, perfis: PERFIS }],
   },
 ];
 
 export function Sidebar({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
-  const { usuario } = useAuth();
+  const { usuario, ehAdminPlataforma } = useAuth();
   if (!usuario) return null;
 
+  const { perfil } = usuario;
+
   const secoesVisiveis = SECOES
-    .map((secao) => ({ ...secao, itens: secao.itens.filter((item) => item.perfis.includes(usuario.perfil)) }))
+    .filter((secao) => (secao.tipo === 'plataforma' ? ehAdminPlataforma : perfil !== null))
+    .map((secao) => ({
+      ...secao,
+      itens: secao.tipo === 'plataforma' ? secao.itens : secao.itens.filter((item) => perfil !== null && item.perfis.includes(perfil)),
+    }))
     .filter((secao) => secao.itens.length > 0);
 
   return (
@@ -76,8 +97,9 @@ export function Sidebar({ aberta, onFechar }: { aberta: boolean; onFechar: () =>
           ))}
         </nav>
 
-        <div className="px-1">
-          <span className={`badge rounded-pill ${styles.perfilBadge}`}>{usuario.perfil}</span>
+        <div className="px-1 d-flex flex-wrap gap-1">
+          {perfil && <span className={`badge rounded-pill ${styles.perfilBadge}`}>{perfil}</span>}
+          {ehAdminPlataforma && <span className={`badge rounded-pill ${styles.perfilBadge}`}>Admin da plataforma</span>}
         </div>
       </aside>
     </>

@@ -226,7 +226,7 @@ public class SessaoCookieTests(CustomWebApplicationFactory factory) : IClassFixt
 
         Assert.True(sessao.GetProperty("ehAdminPlataforma").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/organizacoes")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/plataforma/organizacoes")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/projetos")).StatusCode);
     }
 }

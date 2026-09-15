@@ -102,6 +102,10 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(PoliticasDeAcesso.RequerOrganizacao, policy => policy
         .RequireAuthenticatedUser()
         .RequireClaim(ClaimsOrange.OrganizacaoId));
+
+    options.AddPolicy(PoliticasDeAcesso.AdminPlataforma, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole(Papeis.AdminPlataforma));
 });
 
 builder.Services.AddRateLimiter(options =>
@@ -157,7 +161,7 @@ using (var scope = app.Services.CreateScope())
         await context.Database.MigrateAsync();
 }
 
-await AdminGeralSeeder.SeedAsync(app.Services, incluirUsuariosDemonstracao: app.Environment.IsDevelopment());
+await AdminPlataformaSeeder.SeedAsync(app.Services);
 
 app.UseForwardedHeaders();
 

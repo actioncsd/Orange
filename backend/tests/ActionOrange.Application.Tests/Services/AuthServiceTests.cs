@@ -119,7 +119,7 @@ public class AuthServiceTests
 
         var resultado = await CriarService().LoginAsync(new LoginCommand("admin@action.com", "SenhaForte123"));
 
-        Assert.Equal("AdminGeral", resultado.Usuario.Perfil);
+        Assert.Null(resultado.Usuario.Perfil);
         Assert.Null(resultado.Usuario.OrganizacaoId);
         Assert.True(resultado.EhAdminPlataforma);
         Assert.Empty(resultado.Organizacoes);
@@ -286,6 +286,20 @@ public class AuthServiceTests
         _usuarioRepositoryMock.Setup(r => r.GetByIdAsync(admin.Id, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
 
         Assert.False(await CriarService().ValidarSessaoAsync(new ValidarSessaoQuery(comum.Id, comum.SecurityStamp, null, null, null)));
-        Assert.True(await CriarService().ValidarSessaoAsync(new ValidarSessaoQuery(admin.Id, admin.SecurityStamp, null, null, null)));
+        Assert.True(await CriarService().ValidarSessaoAsync(new ValidarSessaoQuery(admin.Id, admin.SecurityStamp, null, null, null, EhAdminPlataforma: true)));
+    }
+
+    [Fact]
+    public async Task ValidarSessaoAsync_ComPapelDePlataformaSemAFlagNoBanco_ShouldRetornarFalse()
+    {
+        // Sessão aberta como admin da plataforma de alguém que perdeu esse acesso depois.
+        var usuario = ConfigurarUsuarioDaSessao();
+        var membro = Membro(usuario, PerfilUsuario.Colaborador);
+        ConfigurarVinculos(usuario, membro);
+
+        Assert.False(await CriarService().ValidarSessaoAsync(
+            new ValidarSessaoQuery(usuario.Id, usuario.SecurityStamp, membro.OrganizacaoId, membro.Id, PerfilUsuario.Colaborador, EhAdminPlataforma: true)));
+        Assert.True(await CriarService().ValidarSessaoAsync(
+            new ValidarSessaoQuery(usuario.Id, usuario.SecurityStamp, membro.OrganizacaoId, membro.Id, PerfilUsuario.Colaborador)));
     }
 }

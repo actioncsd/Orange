@@ -39,9 +39,8 @@ public class OrganizacaoService(
 
     public async Task<OrganizacaoDto> UpdateAsync(Guid id, AtualizarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
     {
-        // Organização é um cadastro da plataforma (não um dado de tenant): o admin da plataforma pode editar qualquer uma.
-        if (!tenantContext.EhAdminPlataforma)
-            tenantContext.GarantirAcessoAOrganizacao(id);
+        // Só a própria organização ativa. O backoffice da plataforma não edita cadastros: apenas suspende e reativa.
+        tenantContext.GarantirAcessoAOrganizacao(id);
 
         var organizacao = await repository.GetByIdAsync(id, cancellationToken)
             ?? throw new DomainException("Organização não encontrada.");
@@ -56,12 +55,6 @@ public class OrganizacaoService(
         await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<OrganizacaoDto>(organizacao);
-    }
-
-    public async Task<IReadOnlyList<OrganizacaoDto>> ListAsync(CancellationToken cancellationToken = default)
-    {
-        var organizacoes = await repository.GetAllAsync(cancellationToken);
-        return mapper.Map<IReadOnlyList<OrganizacaoDto>>(organizacoes);
     }
 
     public async Task<OrganizacaoDto> GetAtualAsync(CancellationToken cancellationToken = default)

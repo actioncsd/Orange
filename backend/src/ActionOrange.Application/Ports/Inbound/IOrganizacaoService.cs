@@ -9,7 +9,5 @@ public interface IOrganizacaoService
 
     Task<OrganizacaoDto> UpdateAsync(Guid id, AtualizarOrganizacaoCommand comando, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<OrganizacaoDto>> ListAsync(CancellationToken cancellationToken = default);
-
     Task<OrganizacaoDto> GetAtualAsync(CancellationToken cancellationToken = default);
 }

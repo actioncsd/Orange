@@ -61,23 +61,25 @@ public class OrganizacoesControllerTests(CustomWebApplicationFactory factory) : 
     }
 
     [Fact]
-    public async Task GetAll_WithoutAuthentication_ShouldReturnUnauthorized()
-    {
-        var client = factory.CreateClient();
-
-        var response = await client.GetAsync("/api/organizacoes");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetAll_AsAdministrador_ShouldReturnForbidden()
+    public async Task ListaDeTodasAsOrganizacoes_ShouldTerSaidoDaApiDeOrganizacoes()
     {
         var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
+        // A lista geral agora é exclusiva do backoffice (/api/plataforma/organizacoes).
         var response = await client.GetAsync("/api/organizacoes");
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(response.IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task Update_DeOutraOrganizacao_ShouldNaoAlterar()
+    {
+        var (clientA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var (_, organizacaoB) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+
+        var response = await clientA.PutAsJsonAsync($"/api/organizacoes/{organizacaoB}", ValidRequest());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

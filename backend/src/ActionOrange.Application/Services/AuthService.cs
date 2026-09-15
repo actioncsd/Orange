@@ -112,6 +112,10 @@ public class AuthService(
         if (usuario is null || !usuario.Ativo || usuario.SecurityStamp != query.SecurityStamp)
             return false;
 
+        // Quem perdeu o acesso de admin da plataforma não continua com o backoffice aberto até a sessão expirar.
+        if (query.EhAdminPlataforma && !usuario.EhAdminPlataforma)
+            return false;
+
         // Sessão sem organização selecionada só existe para o administrador da plataforma.
         if (query.OrganizacaoId is null)
             return usuario.EhAdminPlataforma;

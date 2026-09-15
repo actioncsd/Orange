@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IRelatorioService, RelatorioService>();
         services.AddScoped<IConviteService, ConviteService>();
         services.AddScoped<IMinhaAreaService, MinhaAreaService>();
+        services.AddScoped<IPlataformaService, PlataformaService>();
 
         return services;
     }

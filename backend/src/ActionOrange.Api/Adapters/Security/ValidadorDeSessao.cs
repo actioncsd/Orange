@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ActionOrange.Application.Abstractions;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
 using Microsoft.Extensions.Caching.Memory;
@@ -22,7 +23,7 @@ public class ValidadorDeSessao(IAuthService authService, IMemoryCache cache, IOp
 
         var query = new ValidarSessaoQuery(
             usuarioId.Value, securityStamp.Value, principal.LerGuid(ClaimsOrange.OrganizacaoId),
-            principal.LerGuid(ClaimsOrange.ParceiroId), principal.LerPerfil());
+            principal.LerGuid(ClaimsOrange.ParceiroId), principal.LerPerfil(), principal.IsInRole(Papeis.AdminPlataforma));
 
         var duracaoCache = TimeSpan.FromSeconds(opcoes.Value.CacheValidacaoSessaoSegundos);
 
