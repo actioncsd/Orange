@@ -127,10 +127,10 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Cnpj")
-                        .IsUnique();
-
                     b.HasIndex("OrganizacaoId");
+
+                    b.HasIndex("OrganizacaoId", "Cnpj")
+                        .IsUnique();
 
                     b.ToTable("contas", (string)null);
                 });
@@ -444,12 +444,12 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CodigoProjeto")
-                        .IsUnique();
-
                     b.HasIndex("ContaId");
 
                     b.HasIndex("OrganizacaoId");
+
+                    b.HasIndex("OrganizacaoId", "CodigoProjeto")
+                        .IsUnique();
 
                     b.ToTable("projetos", (string)null);
                 });

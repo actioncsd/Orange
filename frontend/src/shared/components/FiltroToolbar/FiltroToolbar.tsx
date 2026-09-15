@@ -8,8 +8,9 @@ interface FiltroToolbarProps {
   onBuscaChange: (valor: string) => void;
   status: FiltroStatus;
   onStatusChange: (valor: FiltroStatus) => void;
-  onNovo: () => void;
-  novoLabel: string;
+  /** Sem ação principal (ex.: perfil que só consulta), o botão não aparece. */
+  onNovo?: () => void;
+  novoLabel?: string;
   buscaPlaceholder?: string;
 }
 
@@ -48,9 +49,11 @@ export function FiltroToolbar({
         </select>
       </div>
 
-      <Button type="button" onClick={onNovo} className="d-flex align-items-center gap-2">
-        <FiPlus aria-hidden="true" /> {novoLabel}
-      </Button>
+      {onNovo && (
+        <Button type="button" onClick={onNovo} className="d-flex align-items-center gap-2">
+          <FiPlus aria-hidden="true" /> {novoLabel}
+        </Button>
+      )}
     </div>
   );
 }

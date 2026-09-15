@@ -10,7 +10,7 @@ namespace ActionOrange.Api.Adapters.Controllers;
 [ApiController]
 [Route("api/dashboard")]
 [Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
-[Authorize(Roles = "AdminGeral,Administrador,Gestor,Colaborador")]
+[Authorize(Roles = Perfis.Todos)]
 public class DashboardController(IDashboardService dashboardService) : ControllerBase
 {
     [HttpGet]

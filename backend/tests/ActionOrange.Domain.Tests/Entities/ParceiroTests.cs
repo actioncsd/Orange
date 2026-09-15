@@ -28,15 +28,45 @@ public class ParceiroTests
     }
 
     [Fact]
-    public void Update_WithValidData_ShouldChangeFields()
+    public void AtualizarCondicoes_WithValidData_ShouldChangeConditionsButKeepIdentity()
     {
         var parceiro = CriarParceiro();
 
-        parceiro.Update("Novo Nome", TipoContratoParceiro.Estagiario6Horas, FuncaoParceiro.Qa, 30m);
+        parceiro.AtualizarCondicoes(PerfilUsuario.Gestor, FuncaoParceiro.Qa, TipoContratoParceiro.Estagiario6Horas, 30m);
 
-        Assert.Equal("Novo Nome", parceiro.Nome);
+        Assert.Equal("Fulano", parceiro.Nome);
+        Assert.Equal(PerfilUsuario.Gestor, parceiro.Perfil);
         Assert.Equal(FuncaoParceiro.Qa, parceiro.Funcao);
+        Assert.Equal(TipoContratoParceiro.Estagiario6Horas, parceiro.TipoContrato);
         Assert.Equal(30m, parceiro.CustoHora);
+    }
+
+    [Fact]
+    public void AtualizarCondicoes_ComCustoNegativoOuPerfilInvalido_ShouldThrowDomainException()
+    {
+        var parceiro = CriarParceiro();
+
+        Assert.Throws<ActionOrange.Domain.Exceptions.DomainException>(() =>
+            parceiro.AtualizarCondicoes(PerfilUsuario.Colaborador, FuncaoParceiro.Qa, TipoContratoParceiro.CltPj8Horas, -1m));
+        Assert.Throws<ActionOrange.Domain.Exceptions.DomainException>(() =>
+            parceiro.AtualizarCondicoes((PerfilUsuario)99, FuncaoParceiro.Qa, TipoContratoParceiro.CltPj8Horas, 10m));
+    }
+
+    [Fact]
+    public void EhAdministradorAtivo_ShouldExigirAcessoPerfilEStatusAtivo()
+    {
+        var administrador = Parceiro.Create(
+            Guid.NewGuid(), "Admin", cpf: null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Administrativo, 0m,
+            PerfilUsuario.Administrador, Guid.NewGuid());
+        var legadoComPerfilAdministrador = Parceiro.Create(
+            Guid.NewGuid(), "Legado", cpf: null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Administrativo, 0m,
+            PerfilUsuario.Administrador);
+
+        Assert.True(administrador.EhAdministradorAtivo);
+        Assert.False(legadoComPerfilAdministrador.EhAdministradorAtivo);
+
+        administrador.Inativar();
+        Assert.False(administrador.EhAdministradorAtivo);
     }
 
     [Fact]
@@ -112,6 +142,7 @@ public class ParceiroTests
         legado.AssumirPorConvite(usuario, condicoes);
 
         Assert.Equal(usuario.Id, legado.UsuarioId);
+        Assert.Equal("Fulano", legado.Nome);
         Assert.Equal(PerfilUsuario.Gestor, legado.Perfil);
         Assert.Equal(FuncaoParceiro.GerenteDeProjetos, legado.Funcao);
         Assert.Equal(90m, legado.CustoHora);

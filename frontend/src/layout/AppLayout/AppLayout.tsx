@@ -10,18 +10,23 @@ const TITULOS: Record<string, string> = {
   '/dashboard': 'Dashboard',
   '/relatorios': 'Relatórios',
   '/projetos': 'Projetos',
-  '/parceiros': 'Parceiros',
+  '/equipe': 'Equipe',
   '/contas': 'Contas',
   '/organizacao': 'Organização',
-  '/usuarios': 'Usuários',
   '/organizacoes/nova': 'Nova organização',
 };
+
+function tituloDaRota(caminho: string): string {
+  if (TITULOS[caminho]) return TITULOS[caminho];
+  if (caminho.startsWith('/projetos/')) return 'Projeto';
+  return 'Action Orange';
+}
 
 export function AppLayout() {
   const [menuAberto, setMenuAberto] = useState(false);
   const location = useLocation();
   const { usuario } = useAuth();
-  const titulo = TITULOS[location.pathname] ?? 'Action Orange';
+  const titulo = tituloDaRota(location.pathname);
 
   return (
     <div className="d-flex" style={{ minHeight: '100svh' }}>

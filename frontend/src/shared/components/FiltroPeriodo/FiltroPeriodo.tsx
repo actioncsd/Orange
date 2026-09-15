@@ -1,5 +1,13 @@
-import type { Projeto } from '../../types/Projeto';
-import type { Parceiro } from '../../types/Parceiro';
+export interface ProjetoDoFiltro {
+  id: string;
+  codigoProjeto: string;
+  nome: string;
+}
+
+export interface ConsultorDoFiltro {
+  id: string;
+  nome: string;
+}
 
 export interface FiltroPeriodoValues {
   dataInicio: string;
@@ -11,8 +19,8 @@ export interface FiltroPeriodoValues {
 interface FiltroPeriodoProps {
   valores: FiltroPeriodoValues;
   onChange: (valores: FiltroPeriodoValues) => void;
-  projetos: Projeto[];
-  parceiros?: Parceiro[];
+  projetos: ProjetoDoFiltro[];
+  parceiros?: ConsultorDoFiltro[];
   mostrarFiltroConsultor?: boolean;
 }
 

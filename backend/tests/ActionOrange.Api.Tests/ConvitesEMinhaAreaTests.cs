@@ -7,7 +7,6 @@ namespace ActionOrange.Api.Tests;
 
 public class ConvitesEMinhaAreaTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
-    private const int FuncaoGerente = 6;
     private const string Senha = "SenhaForte123";
 
     private static Task<HttpResponseMessage> ConvidarAsync(
@@ -46,7 +45,7 @@ public class ConvitesEMinhaAreaTests(CustomWebApplicationFactory factory) : ICla
     private async Task<(HttpClient Admin, Guid ProjetoId)> OrganizacaoComProjetoAsync()
     {
         var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var gerente = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoGerente);
+        var gerente = await TestAuthHelper.CriarGerenteAsync(factory, admin);
         return (admin, await TestAuthHelper.CriarProjetoAsync(admin, gerente));
     }
 
@@ -80,8 +79,8 @@ public class ConvitesEMinhaAreaTests(CustomWebApplicationFactory factory) : ICla
         Assert.Equal(40, projeto.GetProperty("horasPlanejadas").GetInt32());
 
         var parceiroId = sessao.GetProperty("usuario").GetProperty("parceiroId").GetGuid();
-        var parceiros = await admin.GetFromJsonAsync<JsonElement>("/api/parceiros");
-        var membro = Assert.Single(parceiros.EnumerateArray(), p => p.GetProperty("id").GetGuid() == parceiroId);
+        var equipe = await admin.GetFromJsonAsync<JsonElement>("/api/equipe");
+        var membro = Assert.Single(equipe.EnumerateArray(), p => p.GetProperty("id").GetGuid() == parceiroId);
         Assert.Equal("Qa", membro.GetProperty("funcao").GetString());
         Assert.Equal(70m, membro.GetProperty("custoHora").GetDecimal());
 
@@ -122,10 +121,12 @@ public class ConvitesEMinhaAreaTests(CustomWebApplicationFactory factory) : ICla
         Assert.Equal(2, resumo.GetArrayLength());
 
         // Cada organização continua vendo só o que é dela.
-        var apontamentosVistosPorA = await adminA.GetFromJsonAsync<JsonElement>("/api/apontamentos");
-        var apontamentosVistosPorB = await adminB.GetFromJsonAsync<JsonElement>("/api/apontamentos");
-        Assert.Equal(3m, Assert.Single(apontamentosVistosPorA.EnumerateArray()).GetProperty("horasAlocadas").GetDecimal());
-        Assert.Equal(5m, Assert.Single(apontamentosVistosPorB.EnumerateArray()).GetProperty("horasAlocadas").GetDecimal());
+        var equipeVistaPorA = await adminA.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoA}/equipe");
+        var equipeVistaPorB = await adminB.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoB}/equipe");
+        var projetoAVistoPorB = await adminB.GetAsync($"/api/projetos/{projetoA}/equipe");
+        Assert.Equal(3m, Assert.Single(equipeVistaPorA.EnumerateArray()).GetProperty("horasApontadas").GetDecimal());
+        Assert.Equal(5m, Assert.Single(equipeVistaPorB.EnumerateArray()).GetProperty("horasApontadas").GetDecimal());
+        Assert.Equal(HttpStatusCode.NotFound, projetoAVistoPorB.StatusCode);
     }
 
     [Fact]
@@ -152,16 +153,11 @@ public class ConvitesEMinhaAreaTests(CustomWebApplicationFactory factory) : ICla
     public async Task Gestor_ShouldConvidarSomenteColaboradorParaProjetoQueGerencia()
     {
         var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var gerenteId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoGerente);
-        var outroGerenteId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoGerente);
-        var projetoDoGestor = await TestAuthHelper.CriarProjetoAsync(admin, gerenteId);
+        var membroGestor = await TestAuthHelper.CriarMembroAsync(factory, admin, funcao: "GerenteDeProjetos", perfil: "Gestor");
+        var outroGerenteId = await TestAuthHelper.CriarGerenteAsync(factory, admin);
+        var projetoDoGestor = await TestAuthHelper.CriarProjetoAsync(admin, membroGestor.ParceiroId);
         var projetoDeOutro = await TestAuthHelper.CriarProjetoAsync(admin, outroGerenteId);
-
-        var emailGestor = TestAuthHelper.ProximoEmail();
-        (await admin.PostAsJsonAsync("/api/usuarios", new { parceiroId = gerenteId, nome = "Gestor", email = emailGestor, senha = Senha, perfil = 2 }))
-            .EnsureSuccessStatusCode();
-        var gestor = factory.CreateClient();
-        await TestAuthHelper.LoginAsync(gestor, emailGestor, Senha);
+        var gestor = membroGestor.Cliente;
 
         var outroProjeto = await ConvidarAsync(gestor, TestAuthHelper.ProximoEmail(), projetoDeOutro);
         var perfilDeGestao = await ConvidarAsync(gestor, TestAuthHelper.ProximoEmail(), projetoDoGestor, perfil: "Administrador");
@@ -248,18 +244,19 @@ public class ConvitesEMinhaAreaTests(CustomWebApplicationFactory factory) : ICla
     [Fact]
     public async Task ConviteComParceiroLegado_ShouldDarAcessoAoParceiroExistenteSemDuplicar()
     {
-        var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var (admin, organizacaoId) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
         var cpf = TestAuthHelper.ProximoCpf();
-        var legado = await admin.PostAsJsonAsync("/api/parceiros", new { nome = "Parceiro Legado", cpf, tipoContrato = 1, funcao = 4, custoHora = 50 });
-        var legadoId = (await legado.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        var totalAntes = (await admin.GetFromJsonAsync<JsonElement>("/api/parceiros")).GetArrayLength();
+        var legadoId = await TestAuthHelper.CriarParceiroLegadoAsync(factory, organizacaoId, cpf);
+        var totalAntes = (await admin.GetFromJsonAsync<JsonElement>("/api/equipe")).GetArrayLength();
         var email = TestAuthHelper.ProximoEmail();
 
         (await ConvidarAsync(admin, email, projetoId: null, parceiroExistenteId: legadoId)).EnsureSuccessStatusCode();
         var (_, sessao) = await AceitarComNovaContaAsync(email, cpf);
 
         Assert.Equal(legadoId, sessao.GetProperty("usuario").GetProperty("parceiroId").GetGuid());
-        Assert.Equal(totalAntes, (await admin.GetFromJsonAsync<JsonElement>("/api/parceiros")).GetArrayLength());
+        var equipe = await admin.GetFromJsonAsync<JsonElement>("/api/equipe");
+        Assert.Equal(totalAntes, equipe.GetArrayLength());
+        Assert.True(Assert.Single(equipe.EnumerateArray(), m => m.GetProperty("id").GetGuid() == legadoId).GetProperty("possuiAcesso").GetBoolean());
     }
 
     [Fact]

@@ -30,6 +30,9 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
         if (filtro.ContaId is not null)
             query = query.Where(x => x.ContaId == filtro.ContaId);
 
+        if (filtro.GerenteResponsavelId is not null)
+            query = query.Where(x => x.GerenteResponsavelId == filtro.GerenteResponsavelId);
+
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
             var termo = filtro.Busca.Trim().ToLower();
@@ -42,28 +45,12 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Projeto>> SearchVinculadosAoParceiroAsync(
-        Guid parceiroId, FiltroProjeto filtro, CancellationToken cancellationToken = default)
+    public async Task<bool> ExisteComCodigoAsync(string codigoProjeto, Guid? ignorarProjetoId = null, CancellationToken cancellationToken = default)
     {
-        var projetosVinculadosIds = context.PlanejamentosProjeto
-            .Where(v => v.ParceiroId == parceiroId && v.Ativo)
-            .Select(v => v.ProjetoId);
-
-        var query = context.Projetos.AsNoTracking()
-            .Where(x => projetosVinculadosIds.Contains(x.Id) && x.Ativo);
-
-        if (filtro.ContaId is not null)
-            query = query.Where(x => x.ContaId == filtro.ContaId);
-
-        if (!string.IsNullOrWhiteSpace(filtro.Busca))
-        {
-            var termo = filtro.Busca.Trim().ToLower();
-            query = query.Where(x => x.Nome.ToLower().Contains(termo) || x.CodigoProjeto.ToLower().Contains(termo));
-        }
-
-        if (filtro.Ativo is not null)
-            query = query.Where(x => x.Ativo == filtro.Ativo);
-
-        return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
+        var codigo = codigoProjeto.Trim();
+        return await context.Projetos.AnyAsync(x => x.CodigoProjeto == codigo && x.Id != ignorarProjetoId, cancellationToken);
     }
+
+    public async Task<bool> ExisteAtivoComGerenteAsync(Guid parceiroId, CancellationToken cancellationToken = default)
+        => await context.Projetos.AnyAsync(x => x.GerenteResponsavelId == parceiroId && x.Ativo, cancellationToken);
 }

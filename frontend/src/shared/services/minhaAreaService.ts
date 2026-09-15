@@ -8,6 +8,14 @@ export const minhaAreaService = {
     return data;
   },
 
+  /** Projetos em que a pessoa está alocada na organização ativa: filtro das visões pessoais de Dashboard e Relatórios. */
+  async listarProjetosDaOrganizacao(organizacaoId: string): Promise<{ id: string; codigoProjeto: string; nome: string }[]> {
+    const projetos = await minhaAreaService.listarProjetos();
+    return projetos
+      .filter((projeto) => projeto.organizacaoId === organizacaoId)
+      .map((projeto) => ({ id: projeto.projetoId, codigoProjeto: projeto.codigoProjeto, nome: projeto.projetoNome }));
+  },
+
   async listarApontamentos(dataInicio: string, dataFim: string): Promise<MeuApontamento[]> {
     const { data } = await api.get<MeuApontamento[]>('/api/me/apontamentos', { params: { dataInicio, dataFim } });
     return data;

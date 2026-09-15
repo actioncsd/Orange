@@ -84,6 +84,8 @@ public class Parceiro : ITenantEntity
             throw new DomainException("O CPF da conta não corresponde ao cadastro do parceiro na organização.");
 
         VincularUsuario(usuario.Id);
+        // Com acesso, o nome passa a ser o da conta: Equipe, Dashboard e Relatórios mostram a mesma pessoa.
+        Nome = NomeDoMembro(usuario.Nome);
         Perfil = condicoes.Perfil;
         TipoContrato = condicoes.TipoContrato;
         Funcao = condicoes.Funcao;
@@ -96,11 +98,21 @@ public class Parceiro : ITenantEntity
         TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo, DateTime dataEntrada)
         => new(id, organizacaoId, usuarioId, nome, cpf, perfil, tipoContrato, funcao, custoHora, ativo, dataEntrada);
 
-    public void Update(string nome, TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora)
+    /// <summary>
+    /// Condições do membro na organização, definidas pela gestão. Nome e CPF são da identidade (ou do cadastro legado) e
+    /// não mudam aqui.
+    /// </summary>
+    public void AtualizarCondicoes(PerfilUsuario perfil, FuncaoParceiro funcao, TipoContratoParceiro tipoContrato, decimal custoHora)
     {
-        Nome = nome;
-        TipoContrato = tipoContrato;
+        if (!Enum.IsDefined(perfil) || !Enum.IsDefined(funcao) || !Enum.IsDefined(tipoContrato))
+            throw new DomainException("Condições do membro inválidas.");
+
+        if (custoHora < 0)
+            throw new DomainException("Custo hora não pode ser negativo.");
+
+        Perfil = perfil;
         Funcao = funcao;
+        TipoContrato = tipoContrato;
         CustoHora = custoHora;
     }
 
@@ -116,11 +128,15 @@ public class Parceiro : ITenantEntity
         UsuarioId = usuarioId;
     }
 
-    public void DefinirPerfil(PerfilUsuario perfil) => Perfil = perfil;
-
     public void Ativar() => Ativo = true;
 
     public void Inativar() => Ativo = false;
+
+    /// <summary>Membro com login: parceiros legados cadastrados sem acesso só entram na organização por convite.</summary>
+    public bool PossuiAcesso => UsuarioId is not null;
+
+    /// <summary>Conta para a regra de que a organização precisa de pelo menos um Administrador ativo.</summary>
+    public bool EhAdministradorAtivo => Ativo && PossuiAcesso && Perfil == PerfilUsuario.Administrador;
 
     public bool EhAdministrativo => Funcao == FuncaoParceiro.Administrativo;
 

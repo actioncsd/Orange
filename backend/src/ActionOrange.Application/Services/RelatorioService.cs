@@ -3,6 +3,7 @@ using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
+using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
 
 namespace ActionOrange.Application.Services;
@@ -16,7 +17,7 @@ public class RelatorioService(
     public async Task<RelatorioProjetoDto> ObterRelatorioProjetoAsync(ObterRelatorioProjetoQuery query, CancellationToken cancellationToken = default)
     {
         var projeto = await projetoRepository.GetByIdAsync(query.ProjetoId, cancellationToken)
-            ?? throw new DomainException($"Projeto com id '{query.ProjetoId}' não encontrado.");
+            ?? throw new DomainException("Projeto não encontrado.");
 
         tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
 
@@ -41,12 +42,17 @@ public class RelatorioService(
 
     public async Task<RelatorioParceiroDto> ObterRelatorioParceiroAsync(ObterRelatorioParceiroQuery query, CancellationToken cancellationToken = default)
     {
-        var parceiro = await parceiroRepository.GetByIdAsync(query.ParceiroId, cancellationToken)
-            ?? throw new DomainException($"Parceiro com id '{query.ParceiroId}' não encontrado.");
+        // Só o Administrador escolhe de quem é o relatório; Gestor e Colaborador sempre veem o próprio.
+        var parceiroId = tenantContext.Perfil == PerfilUsuario.Administrador ? query.ParceiroId : tenantContext.ParceiroId;
+        if (parceiroId is null)
+            throw new DomainException("Informe o parceiro para consultar o relatório.");
+
+        var parceiro = await parceiroRepository.GetByIdAsync(parceiroId.Value, cancellationToken)
+            ?? throw new DomainException("Parceiro não encontrado.");
 
         tenantContext.GarantirAcessoAOrganizacao(parceiro.OrganizacaoId);
 
-        var filtro = new FiltroDashboard(tenantContext.OrganizacaoId, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
+        var filtro = new FiltroDashboard(tenantContext.OrganizacaoId, parceiro.Id, query.DataInicio, query.DataFim, query.ProjetoId);
         var fatos = await dashboardRepository.ObterFatosAsync(filtro, cancellationToken);
 
         var detalhamento = fatos

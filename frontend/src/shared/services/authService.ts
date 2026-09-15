@@ -1,5 +1,5 @@
 import { api, definirTokenCsrf } from './api';
-import type { Perfil, Sessao } from '../types/Auth';
+import type { Sessao } from '../types/Auth';
 
 export interface CadastrarOrganizacaoInput {
   cnpj: string;
@@ -16,15 +16,6 @@ export interface CadastrarOrganizacaoInput {
   nomeAdministrador: string;
   emailAdministrador: string;
   senha: string;
-}
-
-export interface CreateUsuarioInput {
-  organizacaoId: string;
-  parceiroId: string | null;
-  nome: string;
-  email: string;
-  senha: string;
-  perfil: Perfil;
 }
 
 export const authService = {
@@ -56,10 +47,5 @@ export const authService = {
   /** Cria a organização e já abre a sessão do administrador. */
   async cadastrarOrganizacao(input: CadastrarOrganizacaoInput): Promise<void> {
     await api.post('/api/auth/cadastro', input);
-  },
-
-  async criarUsuario(input: CreateUsuarioInput) {
-    const { data } = await api.post('/api/usuarios', input);
-    return data;
   },
 };

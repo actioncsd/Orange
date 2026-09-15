@@ -4,12 +4,12 @@ import { Button } from '../../../../shared/components/Button/Button';
 import { TIPOS_PROJETO } from '../../../../shared/types/Projeto';
 import type { CreateProjetoInput } from '../../../../shared/services/projetosService';
 import type { Conta } from '../../../../shared/types/Conta';
-import type { Parceiro } from '../../../../shared/types/Parceiro';
 import type { Projeto } from '../../../../shared/types/Projeto';
 
 interface ProjetoFormProps {
   contas: Conta[];
-  gerentes: Parceiro[];
+  /** Membros ativos da organização com função de Gerente de Projetos. */
+  gerentes: { id: string; nome: string }[];
   valoresIniciais?: Projeto;
   salvando?: boolean;
   onSubmit: (values: CreateProjetoInput) => void;

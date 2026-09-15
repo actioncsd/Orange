@@ -24,7 +24,8 @@ public class ProjetoConfiguration : IEntityTypeConfiguration<Projeto>
         builder.Property(x => x.MargemPlanejada).HasColumnType("numeric(16,2)");
         builder.Property(x => x.Ativo).IsRequired();
 
-        builder.HasIndex(x => x.CodigoProjeto).IsUnique();
+        // O código identifica o projeto dentro da organização; outra organização pode usar o mesmo código.
+        builder.HasIndex(x => new { x.OrganizacaoId, x.CodigoProjeto }).IsUnique();
         builder.HasIndex(x => x.ContaId);
         builder.HasIndex(x => x.OrganizacaoId);
     }

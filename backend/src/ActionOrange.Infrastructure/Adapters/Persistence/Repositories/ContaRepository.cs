@@ -1,5 +1,6 @@
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Domain.Entities;
+using ActionOrange.Domain.ValueObjects;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,12 @@ public class ContaRepository(AppDbContext context) : IContaRepository
 
     public async Task<Conta?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Contas.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+    public async Task<bool> ExisteComCnpjAsync(string cnpj, CancellationToken cancellationToken = default)
+    {
+        var valorCnpj = Cnpj.Create(cnpj);
+        return await context.Contas.AnyAsync(x => x.Cnpj == valorCnpj, cancellationToken);
+    }
 
     public async Task<IReadOnlyList<Conta>> SearchAsync(FiltroConta filtro, CancellationToken cancellationToken = default)
     {

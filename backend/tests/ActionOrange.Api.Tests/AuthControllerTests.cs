@@ -83,46 +83,19 @@ public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFi
     [Fact]
     public async Task LoginProtectedEndpoint_WithSessionFromDifferentRole_ShouldRespectAuthorization()
     {
-        var client = factory.CreateClient();
-        var (organizacaoId, _, email, senha) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
-        await TestAuthHelper.LoginAsync(client, email, senha);
+        var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var colaborador = await TestAuthHelper.CriarMembroAsync(factory, admin);
 
-        var parceiroResponse = await client.PostAsJsonAsync("/api/parceiros", new
+        var tentativaAlterarEquipe = await colaborador.Cliente.PutAsJsonAsync($"/api/equipe/{colaborador.ParceiroId}", new
         {
-            organizacaoId,
-            nome = "Colaborador Um",
-            cpf = TestAuthHelper.ProximoCpf(),
-            tipoContrato = 1,
-            funcao = 4,
-            custoHora = 40,
+            perfil = "Administrador",
+            funcao = "Desenvolvedor",
+            tipoContrato = "CltPj8Horas",
+            custoHora = 999,
         });
-        var parceiro = await parceiroResponse.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        var parceiroId = parceiro.GetProperty("id").GetGuid();
+        var tentativaCriarConta = await colaborador.Cliente.PostAsJsonAsync("/api/contas", TestAuthHelper.ContaRequest());
 
-        var colaboradorEmail = TestAuthHelper.ProximoEmail();
-        var usuarioResponse = await client.PostAsJsonAsync("/api/usuarios", new
-        {
-            organizacaoId,
-            parceiroId,
-            nome = "Colaborador Um",
-            email = colaboradorEmail,
-            senha = "SenhaForte123",
-            perfil = 3,
-        });
-        Assert.Equal(HttpStatusCode.Created, usuarioResponse.StatusCode);
-
-        await TestAuthHelper.LoginAsync(client, colaboradorEmail, "SenhaForte123");
-
-        var tentativaCriarParceiro = await client.PostAsJsonAsync("/api/parceiros", new
-        {
-            organizacaoId,
-            nome = "Outro",
-            cpf = TestAuthHelper.ProximoCpf(),
-            tipoContrato = 1,
-            funcao = 4,
-            custoHora = 40,
-        });
-
-        Assert.Equal(HttpStatusCode.Forbidden, tentativaCriarParceiro.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, tentativaAlterarEquipe.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, tentativaCriarConta.StatusCode);
     }
 }

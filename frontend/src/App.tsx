@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './shared/context/AuthContext';
 import { ThemeProvider } from './shared/context/ThemeContext';
 import { ToastProvider } from './shared/context/ToastContext';
@@ -11,10 +11,10 @@ import { Apontamentos } from './pages/Apontamentos/Apontamentos';
 import { MeusProjetos } from './pages/MeusProjetos/MeusProjetos';
 import { Dashboard } from './pages/Dashboard/Dashboard';
 import { Projetos } from './pages/Projetos/Projetos';
-import { Parceiros } from './pages/Parceiros/Parceiros';
+import { ProjetoDetalhe } from './pages/ProjetoDetalhe/ProjetoDetalhe';
+import { Equipe } from './pages/Equipe/Equipe';
 import { Contas } from './pages/Contas/Contas';
 import { Organizacao } from './pages/Organizacao/Organizacao';
-import { Usuarios } from './pages/Usuarios/Usuarios';
 import { Relatorios } from './pages/Relatorios/Relatorios';
 import { NovaOrganizacao } from './pages/NovaOrganizacao/NovaOrganizacao';
 
@@ -41,12 +41,22 @@ function App() {
                   <Route path="/relatorios" element={<Relatorios />} />
                   <Route path="/organizacoes/nova" element={<NovaOrganizacao />} />
 
-                  <Route element={<ProtectedRoute perfisPermitidos={['AdminGeral', 'Administrador']} />}>
+                  {/* O Gestor gerencia a equipe dos projetos em que é o gerente responsável. */}
+                  <Route element={<ProtectedRoute perfisPermitidos={['Administrador', 'Gestor']} />}>
                     <Route path="/projetos" element={<Projetos />} />
-                    <Route path="/parceiros" element={<Parceiros />} />
-                    <Route path="/contas" element={<Contas />} />
-                    <Route path="/usuarios" element={<Usuarios />} />
+                    <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
+                  </Route>
+
+                  <Route element={<ProtectedRoute perfisPermitidos={['AdminGeral', 'Administrador']} />}>
                     <Route path="/organizacao" element={<Organizacao />} />
+                  </Route>
+
+                  <Route element={<ProtectedRoute perfisPermitidos={['Administrador']} />}>
+                    <Route path="/equipe" element={<Equipe />} />
+                    <Route path="/contas" element={<Contas />} />
+                    {/* Endereços antigos: Parceiros e Usuários viraram a Equipe da organização. */}
+                    <Route path="/parceiros" element={<Navigate to="/equipe" replace />} />
+                    <Route path="/usuarios" element={<Navigate to="/equipe" replace />} />
                   </Route>
                 </Route>
               </Route>

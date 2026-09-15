@@ -12,8 +12,6 @@ namespace ActionOrange.Api.Tests;
 
 public class SessaoCookieTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
-    private const int FuncaoDesenvolvedor = 4;
-
     private static object NovaOrganizacaoRequest() => new
     {
         cnpj = TestAuthHelper.ProximoCnpj(),
@@ -76,18 +74,11 @@ public class SessaoCookieTests(CustomWebApplicationFactory factory) : IClassFixt
         var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
         client.DefaultRequestHeaders.Remove(TestAuthHelper.CabecalhoCsrf);
 
-        var response = await client.PostAsJsonAsync("/api/parceiros", new
-        {
-            nome = "Sem CSRF",
-            cpf = TestAuthHelper.ProximoCpf(),
-            tipoContrato = 1,
-            funcao = FuncaoDesenvolvedor,
-            custoHora = 50,
-        });
-        var parceiros = await client.GetFromJsonAsync<JsonElement>("/api/parceiros");
+        var response = await client.PostAsJsonAsync("/api/contas", TestAuthHelper.ContaRequest());
+        var contas = await client.GetFromJsonAsync<JsonElement>("/api/contas");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.DoesNotContain(parceiros.EnumerateArray(), p => p.GetProperty("nome").GetString() == "Sem CSRF");
+        Assert.Empty(contas.EnumerateArray());
     }
 
     [Fact]
@@ -134,15 +125,14 @@ public class SessaoCookieTests(CustomWebApplicationFactory factory) : IClassFixt
     public async Task InativarAcesso_ShouldDerrubarSessaoJaAberta()
     {
         var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var parceiroId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoDesenvolvedor);
-        var email = await TestAuthHelper.CriarAcessoColaboradorAsync(admin, parceiroId);
+        var membro = await TestAuthHelper.CriarMembroAsync(factory, admin);
 
         var colaborador = factory.CreateClient();
-        var usuarioId = (await TestAuthHelper.LoginAsync(colaborador, email, "SenhaForte123")).GetProperty("usuario").GetProperty("id").GetGuid();
+        await TestAuthHelper.LoginAsync(colaborador, membro.Email);
         var antes = await colaborador.GetAsync("/api/auth/me");
 
-        (await admin.PatchAsync($"/api/usuarios/{usuarioId}/inativar", null)).EnsureSuccessStatusCode();
-        var depois = await colaborador.GetAsync("/api/apontamentos");
+        (await admin.PatchAsync($"/api/equipe/{membro.ParceiroId}/inativar", null)).EnsureSuccessStatusCode();
+        var depois = await colaborador.GetAsync("/api/me/projetos");
 
         Assert.Equal(HttpStatusCode.OK, antes.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, depois.StatusCode);

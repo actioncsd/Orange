@@ -41,25 +41,4 @@ public class UsuarioRepository(AppDbContext context) : IUsuarioRepository
         var valorCpf = Cpf.Create(cpf);
         return await context.Usuarios.AnyAsync(x => x.Cpf == valorCpf, cancellationToken);
     }
-
-    public async Task<IReadOnlyList<UsuarioMembro>> SearchMembrosAsync(FiltroUsuario filtro, CancellationToken cancellationToken = default)
-    {
-        var query =
-            from membro in context.Parceiros.AsNoTracking()
-            join usuario in context.Usuarios.AsNoTracking() on membro.UsuarioId equals (Guid?)usuario.Id
-            where membro.OrganizacaoId == filtro.OrganizacaoId
-            select new { usuario, membro };
-
-        if (!string.IsNullOrWhiteSpace(filtro.Busca))
-        {
-            var termo = filtro.Busca.Trim().ToLower();
-            query = query.Where(x => x.usuario.Nome.ToLower().Contains(termo));
-        }
-
-        if (filtro.Ativo is not null)
-            query = query.Where(x => x.membro.Ativo == filtro.Ativo);
-
-        var resultado = await query.OrderBy(x => x.usuario.Nome).ToListAsync(cancellationToken);
-        return resultado.Select(x => new UsuarioMembro(x.usuario, x.membro)).ToList();
-    }
 }

@@ -14,17 +14,22 @@ public interface IProjetoService
 
     Task<ProjetoDto> InativarAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Administrador vê todos os projetos da organização; Gestor, somente os que gerencia.</summary>
     Task<IReadOnlyList<ProjetoDto>> SearchAsync(BuscarProjetosQuery query, CancellationToken cancellationToken = default);
 
-    Task<PlanejamentoProjetoDto> CreatePlanejamentoAsync(Guid projetoId, CriarPlanejamentoCommand comando, CancellationToken cancellationToken = default);
+    Task<ProjetoDetalheDto> ObterAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<PlanejamentoProjetoDto> UpdatePlanejamentoAsync(Guid planejamentoId, AtualizarPlanejamentoCommand comando, CancellationToken cancellationToken = default);
+    // Equipe do projeto: Administrador da organização ou o gerente responsável pelo projeto.
+    Task<IReadOnlyList<AlocacaoEquipeDto>> ListarEquipeAsync(Guid projetoId, CancellationToken cancellationToken = default);
 
-    Task<PlanejamentoProjetoDto> AtivarPlanejamentoAsync(Guid planejamentoId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MembroDisponivelDto>> ListarDisponiveisParaEquipeAsync(Guid projetoId, CancellationToken cancellationToken = default);
 
-    Task<PlanejamentoProjetoDto> InativarPlanejamentoAsync(Guid planejamentoId, CancellationToken cancellationToken = default);
+    Task<AlocacaoEquipeDto> AdicionarNaEquipeAsync(Guid projetoId, AdicionarNaEquipeCommand comando, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<PlanejamentoProjetoDto>> ListPlanejamentosAsync(Guid projetoId, CancellationToken cancellationToken = default);
+    Task<AlocacaoEquipeDto> AtualizarAlocacaoAsync(
+        Guid projetoId, Guid alocacaoId, AtualizarAlocacaoCommand comando, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<ProjetoDto>> ListVinculadosAoParceiroAsync(Guid parceiroId, CancellationToken cancellationToken = default);
+    Task<AlocacaoEquipeDto> AtivarAlocacaoAsync(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken = default);
+
+    Task<AlocacaoEquipeDto> InativarAlocacaoAsync(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken = default);
 }

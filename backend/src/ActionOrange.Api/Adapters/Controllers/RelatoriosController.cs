@@ -11,11 +11,11 @@ namespace ActionOrange.Api.Adapters.Controllers;
 [ApiController]
 [Route("api/relatorios")]
 [Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
-[Authorize]
+[Authorize(Roles = Perfis.Todos)]
 public class RelatoriosController(IRelatorioService relatorioService) : ControllerBase
 {
     [HttpGet("projeto")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
+    [Authorize(Roles = Perfis.Administrador)]
     public async Task<IActionResult> GetRelatorioProjeto([FromQuery] RelatorioProjetoQuery query, CancellationToken cancellationToken)
     {
         var fim = query.DataFim ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -32,20 +32,16 @@ public class RelatoriosController(IRelatorioService relatorioService) : Controll
         }
     }
 
+    // O parceiro informado só vale para o Administrador; os demais perfis sempre recebem o próprio relatório.
     [HttpGet("parceiro")]
-    [Authorize(Roles = "AdminGeral,Administrador,Gestor,Colaborador")]
     public async Task<IActionResult> GetRelatorioParceiro([FromQuery] RelatorioParceiroQuery query, CancellationToken cancellationToken)
     {
-        var id = User.EhParceiro() ? User.ParceiroId() : query.ParceiroId;
-        if (id is null)
-            return BadRequest(new { error = "Informe o parceiro para consultar o relatório." });
-
         var fim = query.DataFim ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var inicio = query.DataInicio ?? fim.AddDays(-29);
 
         try
         {
-            var consulta = new ObterRelatorioParceiroQuery(id.Value, inicio, fim, query.ProjetoId);
+            var consulta = new ObterRelatorioParceiroQuery(query.ParceiroId, inicio, fim, query.ProjetoId);
             return Ok(await relatorioService.ObterRelatorioParceiroAsync(consulta, cancellationToken));
         }
         catch (DomainException ex)

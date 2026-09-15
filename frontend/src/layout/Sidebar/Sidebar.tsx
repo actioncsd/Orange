@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import type { IconType } from 'react-icons';
-import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiLock, FiBarChart2, FiFileText, FiLayers } from 'react-icons/fi';
+import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers } from 'react-icons/fi';
 import { useAuth } from '../../shared/context/AuthContext';
 import type { Perfil } from '../../shared/types/Auth';
 import styles from './Sidebar.module.css';
@@ -31,11 +31,10 @@ const SECOES: { titulo: string; descricao: string; itens: NavItem[] }[] = [
     itens: [
       { to: '/dashboard', label: 'Dashboard', Icon: FiBarChart2, perfis: TODOS },
       { to: '/relatorios', label: 'Relatórios', Icon: FiFileText, perfis: TODOS },
-      { to: '/projetos', label: 'Projetos', Icon: FiFolder, perfis: ['AdminGeral', 'Administrador'] },
-      { to: '/parceiros', label: 'Parceiros', Icon: FiUsers, perfis: ['AdminGeral', 'Administrador'] },
-      { to: '/contas', label: 'Contas', Icon: FiBriefcase, perfis: ['AdminGeral', 'Administrador'] },
+      { to: '/projetos', label: 'Projetos', Icon: FiFolder, perfis: ['Administrador', 'Gestor'] },
+      { to: '/equipe', label: 'Equipe', Icon: FiUsers, perfis: ['Administrador'] },
+      { to: '/contas', label: 'Contas', Icon: FiBriefcase, perfis: ['Administrador'] },
       { to: '/organizacao', label: 'Organização', Icon: FiHome, perfis: ['AdminGeral', 'Administrador'] },
-      { to: '/usuarios', label: 'Usuários', Icon: FiLock, perfis: ['AdminGeral', 'Administrador'] },
     ],
   },
 ];

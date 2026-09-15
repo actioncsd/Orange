@@ -27,6 +27,9 @@ public class ContaService(
             comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
             comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
 
+        if (await contaRepository.ExisteComCnpjAsync(comando.Cnpj, cancellationToken))
+            throw new DomainException("Já existe uma conta com este CNPJ nesta organização.");
+
         var conta = Conta.Create(organizacao.Id, comando.Cnpj, dados);
 
         await contaRepository.AddAsync(conta, cancellationToken);

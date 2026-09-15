@@ -18,7 +18,7 @@ public class OrganizacoesController(IOrganizacaoService organizacaoService) : Co
 
     [HttpGet("atual")]
     [Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
-    [Authorize(Roles = "Administrador,Gestor,Colaborador")]
+    [Authorize(Roles = Perfis.Todos)]
     public async Task<IActionResult> GetAtual(CancellationToken cancellationToken)
         => Ok(await organizacaoService.GetAtualAsync(cancellationToken));
 
@@ -39,7 +39,8 @@ public class OrganizacoesController(IOrganizacaoService organizacaoService) : Co
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
+    [Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
+    [Authorize(Roles = Perfis.Administrador)]
     public async Task<IActionResult> Update(Guid id, [FromBody] AtualizarOrganizacaoCommand comando, CancellationToken cancellationToken)
     {
         try

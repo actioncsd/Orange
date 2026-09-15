@@ -3,7 +3,6 @@ using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
-using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -13,10 +12,10 @@ namespace ActionOrange.Api.Adapters.Controllers;
 [ApiController]
 [Route("api/convites")]
 [Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
-public class ConvitesController(IConviteService conviteService) : ControllerBase
+public class ConvitesController(IConviteService conviteService) : ApiControllerBase
 {
     [HttpPost]
-    [Authorize(Roles = "Administrador,Gestor")]
+    [Authorize(Roles = Perfis.AdministradorOuGestor)]
     public Task<IActionResult> Enviar([FromBody] EnviarConviteCommand comando, CancellationToken cancellationToken)
         => Executar(async () =>
         {
@@ -25,17 +24,17 @@ public class ConvitesController(IConviteService conviteService) : ControllerBase
         });
 
     [HttpGet]
-    [Authorize(Roles = "Administrador,Gestor")]
+    [Authorize(Roles = Perfis.AdministradorOuGestor)]
     public async Task<IActionResult> GetAll([FromQuery] ConvitesQuery query, CancellationToken cancellationToken)
         => Ok(await conviteService.ListAsync(new BuscarConvitesQuery(query.ProjetoId, query.ApenasPendentes), cancellationToken));
 
     [HttpPatch("{id:guid}/reenviar")]
-    [Authorize(Roles = "Administrador,Gestor")]
+    [Authorize(Roles = Perfis.AdministradorOuGestor)]
     public Task<IActionResult> Reenviar(Guid id, CancellationToken cancellationToken)
         => Executar(async () => Ok(await conviteService.ReenviarAsync(id, cancellationToken)));
 
     [HttpPatch("{id:guid}/cancelar")]
-    [Authorize(Roles = "Administrador,Gestor")]
+    [Authorize(Roles = Perfis.AdministradorOuGestor)]
     public Task<IActionResult> Cancelar(Guid id, CancellationToken cancellationToken)
         => Executar(async () => Ok(await conviteService.CancelarAsync(id, cancellationToken)));
 
@@ -60,20 +59,4 @@ public class ConvitesController(IConviteService conviteService) : ControllerBase
     public Task<IActionResult> AceitarComContaExistente(
         string token, [FromBody] AceitarConviteComContaExistenteCommand comando, CancellationToken cancellationToken)
         => Executar(async () => Ok(await conviteService.AceitarComContaExistenteAsync(token, comando, cancellationToken)));
-
-    private async Task<IActionResult> Executar(Func<Task<IActionResult>> acao)
-    {
-        try
-        {
-            return await acao();
-        }
-        catch (AcessoNegadoException ex)
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
-        }
-        catch (DomainException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-    }
 }

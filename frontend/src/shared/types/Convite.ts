@@ -30,6 +30,8 @@ export interface EnviarConviteInput {
   projetoId: string | null;
   horasPlanejadas: number | null;
   custoHoraEspecifico: number | null;
+  /** Parceiro cadastrado sem acesso que a pessoa convidada vai assumir (mantém o histórico). */
+  parceiroExistenteId?: string;
 }
 
 export interface ResultadoEnvioConvite {

@@ -7,68 +7,21 @@ namespace ActionOrange.Api.Tests;
 
 public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
-    private const int FuncaoDesenvolvedor = 4;
-    private const int FuncaoGerente = 6;
-
     [Fact]
-    public async Task ProjetosVinculados_ComoColaborador_ShouldListarOsProprios()
-    {
-        var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var gerenteId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoGerente);
-        var consultorId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoDesenvolvedor);
-        var projetoId = await TestAuthHelper.CriarProjetoAsync(admin, gerenteId);
-        (await TestAuthHelper.CriarVinculoAsync(admin, projetoId, consultorId)).EnsureSuccessStatusCode();
-
-        var colaborador = await ClienteColaboradorAsync(admin, consultorId);
-
-        var response = await colaborador.GetAsync($"/api/parceiros/{consultorId}/projetos-vinculados");
-        var projetos = await response.Content.ReadFromJsonAsync<JsonElement>();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(projetoId, Assert.Single(projetos.EnumerateArray()).GetProperty("id").GetGuid());
-    }
-
-    [Fact]
-    public async Task ProjetosVinculados_ComoColaboradorConsultandoOutroParceiro_ShouldReturnNotFound()
-    {
-        var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var consultorId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoDesenvolvedor);
-        var outroParceiroId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoDesenvolvedor);
-
-        var colaborador = await ClienteColaboradorAsync(admin, consultorId);
-
-        var response = await colaborador.GetAsync($"/api/parceiros/{outroParceiroId}/projetos-vinculados");
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task ProjetosVinculados_ComoAdministradorDeOutraOrganizacao_ShouldReturnNotFound()
-    {
-        var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var parceiroDaOrganizacaoA = await TestAuthHelper.CriarParceiroAsync(adminA, FuncaoDesenvolvedor);
-
-        var response = await adminB.GetAsync($"/api/parceiros/{parceiroDaOrganizacaoA}/projetos-vinculados");
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task CriarVinculo_ComParceiroDeOutraOrganizacao_ShouldReturnBadRequest()
+    public async Task AlocarNaEquipe_ComMembroDeOutraOrganizacao_ShouldReturnBadRequest()
     {
         var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
         var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
-        var gerenteA = await TestAuthHelper.CriarParceiroAsync(adminA, FuncaoGerente);
+        var gerenteA = await TestAuthHelper.CriarGerenteAsync(factory, adminA);
         var projetoA = await TestAuthHelper.CriarProjetoAsync(adminA, gerenteA);
-        var parceiroDaOrganizacaoB = await TestAuthHelper.CriarParceiroAsync(adminB, FuncaoDesenvolvedor);
+        var membroDaOrganizacaoB = await TestAuthHelper.CriarMembroAsync(factory, adminB);
 
-        var response = await TestAuthHelper.CriarVinculoAsync(adminA, projetoA, parceiroDaOrganizacaoB);
-        var planejamentos = await adminA.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoA}/planejamentos");
+        var response = await TestAuthHelper.AlocarAsync(adminA, projetoA, membroDaOrganizacaoB.ParceiroId);
+        var equipe = await adminA.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoA}/equipe");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Empty(planejamentos.EnumerateArray());
+        Assert.Empty(equipe.EnumerateArray());
     }
 
     [Fact]
@@ -77,98 +30,87 @@ public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClass
         var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
         var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
-        var gerenteA = await TestAuthHelper.CriarParceiroAsync(adminA, FuncaoGerente);
-        var consultorA = await TestAuthHelper.CriarParceiroAsync(adminA, FuncaoDesenvolvedor);
+        var gerenteA = await TestAuthHelper.CriarGerenteAsync(factory, adminA);
+        var consultorA = await TestAuthHelper.CriarMembroAsync(factory, adminA);
         var projetoA = await TestAuthHelper.CriarProjetoAsync(adminA, gerenteA);
-        var vinculo = await TestAuthHelper.CriarVinculoAsync(adminA, projetoA, consultorA);
-        var planejamentoA = (await vinculo.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var alocacao = await TestAuthHelper.AlocarAsync(adminA, projetoA, consultorA.ParceiroId);
+        var alocacaoA = (await alocacao.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        (await TestAuthHelper.ApontarAsync(consultorA.Cliente, projetoA)).EnsureSuccessStatusCode();
 
-        (await adminA.PostAsJsonAsync("/api/apontamentos", new
-        {
-            parceiroId = consultorA,
-            dataApontamento = DateOnly.FromDateTime(DateTime.UtcNow),
-            projetoId = projetoA,
-            descricaoAtividade = "Atividade da organização A",
-            horasAlocadas = 4,
-        })).EnsureSuccessStatusCode();
-
-        var planejamentos = await adminB.GetAsync($"/api/projetos/{projetoA}/planejamentos");
-        var alterarPlanejamento = await adminB.PutAsJsonAsync($"/api/projetos/planejamentos/{planejamentoA}", new
+        var projeto = await adminB.GetAsync($"/api/projetos/{projetoA}");
+        var equipe = await adminB.GetAsync($"/api/projetos/{projetoA}/equipe");
+        var disponiveis = await adminB.GetAsync($"/api/projetos/{projetoA}/equipe/disponiveis");
+        var alterarAlocacao = await adminB.PutAsJsonAsync($"/api/projetos/{projetoA}/equipe/{alocacaoA}", new
         {
             quantidadeHorasParceiro = 1,
             custoHoraParceiroEspecifico = (decimal?)null,
         });
         var inativarProjeto = await adminB.PatchAsync($"/api/projetos/{projetoA}/inativar", null);
+        var inativarMembro = await adminB.PatchAsync($"/api/equipe/{consultorA.ParceiroId}/inativar", null);
         var relatorio = await adminB.GetAsync($"/api/relatorios/projeto?projetoId={projetoA}");
-        var apontamentos = await adminB.GetFromJsonAsync<JsonElement>($"/api/apontamentos?projetoId={projetoA}");
+        var relatorioDoConsultor = await adminB.GetAsync($"/api/relatorios/parceiro?parceiroId={consultorA.ParceiroId}");
         var projetos = await adminB.GetFromJsonAsync<JsonElement>("/api/projetos");
-        var parceiros = await adminB.GetFromJsonAsync<JsonElement>("/api/parceiros");
+        var membros = await adminB.GetFromJsonAsync<JsonElement>("/api/equipe");
 
-        Assert.Equal(HttpStatusCode.NotFound, planejamentos.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, alterarPlanejamento.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, projeto.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, equipe.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, disponiveis.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, alterarAlocacao.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, inativarProjeto.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, inativarMembro.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, relatorio.StatusCode);
-        Assert.Empty(apontamentos.EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, relatorioDoConsultor.StatusCode);
         Assert.Empty(projetos.EnumerateArray());
-        Assert.DoesNotContain(parceiros.EnumerateArray(), p => p.GetProperty("id").GetGuid() is var id && (id == gerenteA || id == consultorA));
+        Assert.DoesNotContain(membros.EnumerateArray(), m => m.GetProperty("id").GetGuid() is var id && (id == gerenteA || id == consultorA.ParceiroId));
 
-        var projetoContinuaAtivo = await adminA.GetFromJsonAsync<JsonElement>("/api/projetos");
-        Assert.True(Assert.Single(projetoContinuaAtivo.EnumerateArray()).GetProperty("ativo").GetBoolean());
+        var equipeContinuaIntacta = await adminA.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoA}/equipe");
+        var alocacaoIntacta = Assert.Single(equipeContinuaIntacta.EnumerateArray());
+        Assert.Equal(100, alocacaoIntacta.GetProperty("quantidadeHorasParceiro").GetInt32());
+        Assert.Equal(4m, alocacaoIntacta.GetProperty("horasApontadas").GetDecimal());
     }
 
     [Fact]
-    public async Task CriarParceiro_ComMesmoCpf_ShouldPermitirEmOutraOrganizacaoEBloquearNaMesma()
+    public async Task MesmoCnpjDeContaECodigoDeProjeto_ShouldValerEmOutraOrganizacaoEBloquearNaMesma()
     {
         var (adminA, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
         var (adminB, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var cpf = TestAuthHelper.ProximoCpf();
-        var parceiro = new { nome = "Fulano", cpf, tipoContrato = 1, funcao = FuncaoDesenvolvedor, custoHora = 50 };
+        var cnpj = TestAuthHelper.ProximoCnpj();
+        var codigo = TestAuthHelper.ProximoCodigoProjeto();
 
-        (await adminA.PostAsJsonAsync("/api/parceiros", parceiro)).EnsureSuccessStatusCode();
-        var outraOrganizacao = await adminB.PostAsJsonAsync("/api/parceiros", parceiro);
-        var mesmaOrganizacao = await adminA.PostAsJsonAsync("/api/parceiros", parceiro);
+        var contaA = await TestAuthHelper.CriarContaAsync(adminA, cnpj);
+        var contaB = await adminB.PostAsJsonAsync("/api/contas", TestAuthHelper.ContaRequest(cnpj));
+        var contaRepetidaNaA = await adminA.PostAsJsonAsync("/api/contas", TestAuthHelper.ContaRequest(cnpj));
 
-        // A mesma pessoa pode ser membro de várias organizações, mas só uma vez em cada uma.
-        Assert.Equal(HttpStatusCode.Created, outraOrganizacao.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, mesmaOrganizacao.StatusCode);
+        var gerenteA = await TestAuthHelper.CriarGerenteAsync(factory, adminA);
+        var gerenteB = await TestAuthHelper.CriarGerenteAsync(factory, adminB);
+        var contaBId = (await contaB.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var projetoA = await adminA.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaA, gerenteA, codigo));
+        var projetoB = await adminB.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaBId, gerenteB, codigo));
+        var projetoRepetidoNaA = await adminA.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaA, gerenteA, codigo));
+
+        // A mesma empresa pode ser cliente de várias organizações, mas só é cadastrada uma vez em cada uma.
+        Assert.Equal(HttpStatusCode.Created, contaB.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, contaRepetidaNaA.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, projetoA.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, projetoB.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, projetoRepetidoNaA.StatusCode);
     }
 
     [Fact]
-    public async Task ListarApontamentos_ComoColaborador_ShouldIgnorarParceiroInformadoNaQuery()
+    public async Task Colaborador_ShouldNaoAcessarGestaoNemRelatorioDeOutraPessoa()
     {
         var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
-        var gerenteId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoGerente);
-        var consultorId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoDesenvolvedor);
-        var outroConsultorId = await TestAuthHelper.CriarParceiroAsync(admin, FuncaoDesenvolvedor);
-        var projetoId = await TestAuthHelper.CriarProjetoAsync(admin, gerenteId);
-        (await TestAuthHelper.CriarVinculoAsync(admin, projetoId, outroConsultorId)).EnsureSuccessStatusCode();
+        var colaborador = await TestAuthHelper.CriarMembroAsync(factory, admin, nome: "Colaboradora");
+        var outro = await TestAuthHelper.CriarMembroAsync(factory, admin, nome: "Outra Pessoa");
 
-        var apontamento = await admin.PostAsJsonAsync("/api/apontamentos", new
-        {
-            parceiroId = outroConsultorId,
-            dataApontamento = DateOnly.FromDateTime(DateTime.UtcNow),
-            projetoId,
-            descricaoAtividade = "Atividade de outro consultor",
-            horasAlocadas = 4,
-        });
-        apontamento.EnsureSuccessStatusCode();
+        var projetos = await colaborador.Cliente.GetAsync("/api/projetos");
+        var equipe = await colaborador.Cliente.GetAsync("/api/equipe");
+        var relatorio = await colaborador.Cliente.GetFromJsonAsync<JsonElement>($"/api/relatorios/parceiro?parceiroId={outro.ParceiroId}");
 
-        var colaborador = await ClienteColaboradorAsync(admin, consultorId);
-
-        var response = await colaborador.GetAsync($"/api/apontamentos?parceiroId={outroConsultorId}");
-        var apontamentos = await response.Content.ReadFromJsonAsync<JsonElement>();
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Empty(apontamentos.EnumerateArray());
-    }
-
-    private async Task<HttpClient> ClienteColaboradorAsync(HttpClient admin, Guid parceiroId)
-    {
-        var email = await TestAuthHelper.CriarAcessoColaboradorAsync(admin, parceiroId);
-
-        var colaborador = factory.CreateClient();
-        await TestAuthHelper.LoginAsync(colaborador, email, "SenhaForte123");
-
-        return colaborador;
+        Assert.Equal(HttpStatusCode.Forbidden, projetos.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, equipe.StatusCode);
+        // O parceiro informado é ignorado: o relatório é sempre o da própria pessoa.
+        Assert.Equal("Colaboradora", relatorio.GetProperty("nomeParceiro").GetString());
     }
 }

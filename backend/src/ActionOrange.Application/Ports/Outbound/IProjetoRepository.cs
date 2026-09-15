@@ -2,7 +2,8 @@ using ActionOrange.Domain.Entities;
 
 namespace ActionOrange.Application.Ports.Outbound;
 
-public record FiltroProjeto(Guid? ContaId, string? Busca, bool? Ativo);
+/// <param name="GerenteResponsavelId">Restringe aos projetos gerenciados por este membro (visão do Gestor).</param>
+public record FiltroProjeto(Guid? ContaId, string? Busca, bool? Ativo, Guid? GerenteResponsavelId = null);
 
 public interface IProjetoRepository
 {
@@ -14,6 +15,8 @@ public interface IProjetoRepository
 
     Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<Projeto>> SearchVinculadosAoParceiroAsync(
-        Guid parceiroId, FiltroProjeto filtro, CancellationToken cancellationToken = default);
+    /// <summary>O código do projeto é único dentro da organização autenticada.</summary>
+    Task<bool> ExisteComCodigoAsync(string codigoProjeto, Guid? ignorarProjetoId = null, CancellationToken cancellationToken = default);
+
+    Task<bool> ExisteAtivoComGerenteAsync(Guid parceiroId, CancellationToken cancellationToken = default);
 }
