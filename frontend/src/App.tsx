@@ -15,6 +15,7 @@ import { Contas } from './pages/Contas/Contas';
 import { Organizacao } from './pages/Organizacao/Organizacao';
 import { Usuarios } from './pages/Usuarios/Usuarios';
 import { Relatorios } from './pages/Relatorios/Relatorios';
+import { NovaOrganizacao } from './pages/NovaOrganizacao/NovaOrganizacao';
 
 const TODOS_OS_PERFIS = ['AdminGeral', 'Administrador', 'Gestor', 'Colaborador'] as const;
 
@@ -34,6 +35,7 @@ function App() {
                   <Route path="/" element={<Apontamentos />} />
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/relatorios" element={<Relatorios />} />
+                  <Route path="/organizacoes/nova" element={<NovaOrganizacao />} />
 
                   <Route element={<ProtectedRoute perfisPermitidos={['AdminGeral', 'Administrador']} />}>
                     <Route path="/projetos" element={<Projetos />} />

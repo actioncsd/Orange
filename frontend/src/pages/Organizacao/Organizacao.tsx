@@ -17,6 +17,7 @@ export function Organizacao() {
 
 function GridOrganizacoes() {
   const { mostrarSucesso, mostrarErro } = useToast();
+  const { recarregarSessao } = useAuth();
   const [organizacoes, setOrganizacoes] = useState<OrganizacaoType[]>([]);
   const [busca, setBusca] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -62,6 +63,8 @@ function GridOrganizacoes() {
         mostrarSucesso('Organização atualizada com sucesso.');
       } else {
         await organizacoesService.create(values);
+        // Quem cria entra como Administrador: a nova organização passa a aparecer no seletor.
+        await recarregarSessao();
         mostrarSucesso('Organização cadastrada com sucesso.');
       }
       fecharForm();

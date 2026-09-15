@@ -1,15 +1,18 @@
 using ActionOrange.Api.Adapters.Controllers.Requests;
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/convites-parceiros")]
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
 public class ConvitesParceirosController(IConviteParceiroService conviteService) : ControllerBase
 {
     [HttpPost]
@@ -62,6 +65,8 @@ public class ConvitesParceirosController(IConviteParceiroService conviteService)
 
     [HttpPost("aceitar")]
     [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting(PoliticasDeAcesso.LimiteAutenticacao)]
     public async Task<IActionResult> Aceitar([FromBody] AceitarConviteParceiroCommand comando, CancellationToken cancellationToken)
     {
         try

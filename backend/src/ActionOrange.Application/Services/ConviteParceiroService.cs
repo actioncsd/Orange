@@ -17,9 +17,10 @@ public class ConviteParceiroService(
     IProjetoRepository projetoRepository,
     IParceiroRepository parceiroRepository,
     IUsuarioRepository usuarioRepository,
+    IOrganizacaoRepository organizacaoRepository,
     IPlanejamentoProjetoRepository planejamentoRepository,
     IPasswordHasher passwordHasher,
-    ITokenGenerator tokenGenerator,
+    ISessaoAutenticada sessao,
     ISecureTokenGenerator secureTokenGenerator,
     IEmailSender emailSender,
     IDateProvider dateProvider,
@@ -102,7 +103,7 @@ public class ConviteParceiroService(
         return new ValidarConviteDto(convite.Email.Value, projeto.Id, projeto.Nome, projeto.CodigoProjeto, convite.DataExpiracao);
     }
 
-    public async Task<LoginResultDto> AceitarAsync(AceitarConviteParceiroCommand comando, CancellationToken cancellationToken = default)
+    public async Task<SessaoDto> AceitarAsync(AceitarConviteParceiroCommand comando, CancellationToken cancellationToken = default)
     {
         if (comando.Senha != comando.ConfirmarSenha)
             throw new DomainException("As senhas informadas não coincidem.");
@@ -143,8 +144,11 @@ public class ConviteParceiroService(
         await conviteRepository.UpdateAsync(convite, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
 
-        var tokenGerado = tokenGenerator.Generate(usuario, parceiro);
-        return new LoginResultDto(tokenGerado.Token, tokenGerado.ExpiraEm, UsuarioDto.De(usuario, parceiro));
+        // O convidado já sai do aceite com a sessão aberta na organização do convite.
+        await sessao.EntrarAsync(usuario, parceiro, cancellationToken);
+
+        var organizacoes = await organizacaoRepository.ListarPorIdsAsync([convite.OrganizacaoId], cancellationToken);
+        return SessaoDto.De(usuario, parceiro, [parceiro], organizacoes);
     }
 
     private async Task EnviarEmailConviteAsync(ConviteParceiro convite, Projeto projeto, CancellationToken cancellationToken)

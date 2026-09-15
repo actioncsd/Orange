@@ -1,3 +1,4 @@
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,15 @@ namespace ActionOrange.Api.Tests;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"test-db-{Guid.NewGuid()}";
+
+    public CustomWebApplicationFactory()
+    {
+        // O cookie de sessão é Secure: o cliente de teste precisa falar HTTPS para reenviá-lo.
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+    }
+
+    /// <summary>Limite de tentativas por minuto nos endpoints de autenticação (alto para não interferir nos testes).</summary>
+    protected virtual int TentativasPorMinuto => int.MaxValue;
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
@@ -26,6 +36,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
+
+            services.PostConfigure<AutenticacaoOptions>(options =>
+            {
+                options.TentativasPorMinuto = TentativasPorMinuto;
+                // Sem cache: inativações e suspensões precisam derrubar a sessão já na requisição seguinte.
+                options.CacheValidacaoSessaoSegundos = 0;
+            });
         });
     }
 }

@@ -60,6 +60,14 @@ public class Parceiro : ITenantEntity
             tipoContrato, funcao, custoHora, ativo: true, DateTime.UtcNow);
     }
 
+    /// <summary>
+    /// Vínculo de quem cria a organização: perfil Administrador e função administrativa (não aponta horas nem tem custo).
+    /// </summary>
+    public static Parceiro CriarAdministradorDaOrganizacao(Guid organizacaoId, Usuario usuario)
+        => Create(
+            organizacaoId, NomeDoMembro(usuario.Nome), usuario.Cpf?.Value, TipoContratoParceiro.CltPj8Horas,
+            FuncaoParceiro.Administrativo, custoHora: 0m, PerfilUsuario.Administrador, usuario.Id);
+
     public static Parceiro Restore(
         Guid id, Guid organizacaoId, Guid? usuarioId, string nome, Cpf? cpf, PerfilUsuario perfil,
         TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo, DateTime dataEntrada)
@@ -94,4 +102,7 @@ public class Parceiro : ITenantEntity
     public bool EhAdministrativo => Funcao == FuncaoParceiro.Administrativo;
 
     public bool EhGerente => Funcao == FuncaoParceiro.GerenteDeProjetos;
+
+    // O nome do parceiro tem limite menor que o do usuário.
+    private static string NomeDoMembro(string nome) => nome.Length <= 40 ? nome : nome[..40];
 }

@@ -47,6 +47,14 @@ public class LoginCommandValidator : AbstractValidator<LoginCommand>
     }
 }
 
+public class TrocarOrganizacaoCommandValidator : AbstractValidator<TrocarOrganizacaoCommand>
+{
+    public TrocarOrganizacaoCommandValidator()
+    {
+        RuleFor(x => x.OrganizacaoId).NotEmpty().WithMessage("Organização é obrigatória.");
+    }
+}
+
 public class CadastrarOrganizacaoCommandValidator : AbstractValidator<CadastrarOrganizacaoCommand>
 {
     public CadastrarOrganizacaoCommandValidator()

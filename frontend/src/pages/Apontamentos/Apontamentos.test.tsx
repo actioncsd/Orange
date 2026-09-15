@@ -7,11 +7,12 @@ import { projetosService } from '../../shared/services/projetosService';
 import { apontamentosService } from '../../shared/services/apontamentosService';
 import { AuthProvider } from '../../shared/context/AuthContext';
 import { ToastProvider } from '../../shared/context/ToastContext';
-import { authStorage } from '../../shared/services/authStorage';
+import { authService } from '../../shared/services/authService';
 
 vi.mock('../../shared/services/parceirosService');
 vi.mock('../../shared/services/projetosService');
 vi.mock('../../shared/services/apontamentosService');
+vi.mock('../../shared/services/authService');
 
 const parceiro = { id: 'p1', organizacaoId: 'o1', nome: 'Fulano', cpf: '111.111.111-11', tipoContrato: 'CltPj8Horas' as const, funcao: 'Desenvolvedor' as const, custoHora: 50, ativo: true };
 const projeto = {
@@ -31,7 +32,12 @@ const projeto = {
 };
 
 function renderComoAdministrador() {
-  authStorage.salvar('token-fake', { id: 'u1', organizacaoId: 'o1', parceiroId: null, nome: 'Admin', email: 'admin@action.com', perfil: 'Administrador' });
+  vi.mocked(authService.obterTokenCsrf).mockResolvedValue();
+  vi.mocked(authService.obterSessao).mockResolvedValue({
+    usuario: { id: 'u1', organizacaoId: 'o1', parceiroId: null, nome: 'Admin', email: 'admin@action.com', perfil: 'Administrador' },
+    ehAdminPlataforma: false,
+    organizacoes: [{ id: 'o1', nome: 'Org', perfil: 'Administrador' }],
+  });
   return render(
     <ToastProvider>
       <AuthProvider>
@@ -43,7 +49,6 @@ function renderComoAdministrador() {
 
 describe('Apontamentos page', () => {
   beforeEach(() => {
-    localStorage.clear();
     vi.mocked(parceirosService.search).mockResolvedValue([parceiro]);
 
     vi.mocked(parceirosService.listProjetosVinculados).mockResolvedValue([projeto]);

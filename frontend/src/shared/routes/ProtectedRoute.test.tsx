@@ -3,8 +3,23 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ProtectedRoute } from './ProtectedRoute';
 import { useAuth } from '../context/AuthContext';
+import type { UsuarioAutenticado } from '../types/Auth';
 
 vi.mock('../context/AuthContext');
+
+function mockAuth(usuario: UsuarioAutenticado | null, carregando = false) {
+  vi.mocked(useAuth).mockReturnValue({
+    usuario,
+    organizacoes: [],
+    ehAdminPlataforma: false,
+    isAuthenticated: usuario !== null,
+    carregando,
+    login: vi.fn(),
+    logout: vi.fn(),
+    trocarOrganizacao: vi.fn(),
+    recarregarSessao: vi.fn(),
+  });
+}
 
 function renderComRota() {
   return render(
@@ -21,42 +36,33 @@ function renderComRota() {
 }
 
 describe('ProtectedRoute', () => {
+  it('should not redirect while the session is still loading', () => {
+    mockAuth(null, true);
+
+    renderComRota();
+
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando sessão...');
+    expect(screen.queryByText('Tela de Login')).not.toBeInTheDocument();
+  });
+
   it('should redirect to login when not authenticated', () => {
-    vi.mocked(useAuth).mockReturnValue({
-      usuario: null,
-      isAuthenticated: false,
-      login: vi.fn(),
-      logout: vi.fn(),
-      autenticarComResultado: vi.fn(),
-    });
+    mockAuth(null);
 
     renderComRota();
 
     expect(screen.getByText('Tela de Login')).toBeInTheDocument();
   });
 
-  it('should redirect to home when profile is not allowed', () => {
-    vi.mocked(useAuth).mockReturnValue({
-      usuario: { id: 'u1', organizacaoId: 'o1', parceiroId: 'p1', nome: 'Colaborador', email: 'c@a.com', perfil: 'Colaborador' },
-      isAuthenticated: true,
-      login: vi.fn(),
-      logout: vi.fn(),
-      autenticarComResultado: vi.fn(),
-    });
+  it('should redirect to home when the profile in the active organization is not allowed', () => {
+    mockAuth({ id: 'u1', organizacaoId: 'o1', parceiroId: 'p1', nome: 'Colaborador', email: 'c@a.com', perfil: 'Colaborador' });
 
     renderComRota();
 
     expect(screen.getByText('Home')).toBeInTheDocument();
   });
 
-  it('should render the route when profile is allowed', () => {
-    vi.mocked(useAuth).mockReturnValue({
-      usuario: { id: 'u1', organizacaoId: 'o1', parceiroId: null, nome: 'Admin', email: 'a@a.com', perfil: 'Administrador' },
-      isAuthenticated: true,
-      login: vi.fn(),
-      logout: vi.fn(),
-      autenticarComResultado: vi.fn(),
-    });
+  it('should render the route when the profile is allowed', () => {
+    mockAuth({ id: 'u1', organizacaoId: 'o1', parceiroId: null, nome: 'Admin', email: 'a@a.com', perfil: 'Administrador' });
 
     renderComRota();
 

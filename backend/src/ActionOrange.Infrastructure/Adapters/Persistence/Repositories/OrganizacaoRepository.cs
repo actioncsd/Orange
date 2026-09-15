@@ -28,4 +28,7 @@ public class OrganizacaoRepository(AppDbContext context) : IOrganizacaoRepositor
 
     public async Task<IReadOnlyList<Organizacao>> GetAllAsync(CancellationToken cancellationToken = default)
         => await context.Organizacoes.AsNoTracking().ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Organizacao>> ListarPorIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+        => await context.Organizacoes.AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(cancellationToken);
 }

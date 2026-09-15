@@ -1,9 +1,11 @@
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Outbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Application.Services;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
+using ActionOrange.Domain.ValueObjects;
 using Moq;
 using Xunit;
 
@@ -15,32 +17,46 @@ public class AuthServiceTests
     private readonly Mock<IOrganizacaoRepository> _organizacaoRepositoryMock = new();
     private readonly Mock<IParceiroRepository> _parceiroRepositoryMock = new();
     private readonly Mock<IPasswordHasher> _passwordHasherMock = new();
-    private readonly Mock<ITokenGenerator> _tokenGeneratorMock = new();
+    private readonly Mock<ISessaoAutenticada> _sessaoMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
+    private FakeTenantContext _tenantContext = new();
 
     public AuthServiceTests()
     {
-        _tokenGeneratorMock
-            .Setup(t => t.Generate(It.IsAny<Usuario>(), It.IsAny<Parceiro?>()))
-            .Returns(new TokenGerado("jwt-token", DateTime.UtcNow.AddHours(1)));
         _parceiroRepositoryMock
             .Setup(r => r.ListarVinculosAtivosDoUsuarioAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
+        _organizacaoRepositoryMock
+            .Setup(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids, CancellationToken _) => ids.Select(OrganizacaoComId).ToList());
     }
 
     private AuthService CriarService() => new(
         _usuarioRepositoryMock.Object, _organizacaoRepositoryMock.Object, _parceiroRepositoryMock.Object,
-        _passwordHasherMock.Object, _tokenGeneratorMock.Object, _unitOfWorkMock.Object, TestMapper.Create());
+        _passwordHasherMock.Object, _sessaoMock.Object, _unitOfWorkMock.Object, _tenantContext, TestMapper.Create());
 
     private static CadastrarOrganizacaoCommand ComandoCadastro(string emailAdministrador = "admin@action.com", string senha = "SenhaForte123") => new(
         "11444777000161", "Action", "Action Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321", 10m,
         "Admin", emailAdministrador, senha);
+
+    private static Organizacao OrganizacaoComId(Guid id) => Organizacao.Restore(
+        id, Cnpj.Create("11444777000161"),
+        EnderecoContato.Create($"Org {id.ToString()[..4]}", "Org Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321"),
+        10m);
 
     private Usuario ConfigurarUsuarioComSenhaValida(Usuario? usuario = null)
     {
         usuario ??= Usuario.Create("Fulano", "fulano@action.com", "hash-salvo");
         _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync(usuario.Email.Value, It.IsAny<CancellationToken>())).ReturnsAsync(usuario);
         _passwordHasherMock.Setup(p => p.Verify("SenhaForte123", "hash-salvo")).Returns(true);
+        return usuario;
+    }
+
+    private Usuario ConfigurarUsuarioDaSessao(Guid? organizacaoAtiva = null)
+    {
+        var usuario = Usuario.Create("Fulano", "fulano@action.com", "hash-salvo");
+        _usuarioRepositoryMock.Setup(r => r.GetByIdAsync(usuario.Id, It.IsAny<CancellationToken>())).ReturnsAsync(usuario);
+        _tenantContext = new FakeTenantContext(organizacaoAtiva ?? Guid.Empty, usuarioId: usuario.Id);
         return usuario;
     }
 
@@ -53,7 +69,7 @@ public class AuthServiceTests
         Guid.NewGuid(), usuario.Nome, cpf: null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor, 0m, perfil, usuario.Id);
 
     [Fact]
-    public async Task LoginAsync_ComVinculo_ShouldGerarSessaoNaOrganizacaoDoVinculo()
+    public async Task LoginAsync_ComVinculo_ShouldAbrirSessaoNaOrganizacaoDoVinculo()
     {
         var usuario = ConfigurarUsuarioComSenhaValida();
         var membro = Membro(usuario, PerfilUsuario.Gestor);
@@ -61,16 +77,16 @@ public class AuthServiceTests
 
         var resultado = await CriarService().LoginAsync(new LoginCommand("fulano@action.com", "SenhaForte123"));
 
-        Assert.Equal("jwt-token", resultado.Token);
         Assert.Equal("Gestor", resultado.Usuario.Perfil);
         Assert.Equal(membro.OrganizacaoId, resultado.Usuario.OrganizacaoId);
         Assert.Equal(membro.Id, resultado.Usuario.ParceiroId);
-        _tokenGeneratorMock.Verify(t => t.Generate(usuario, membro), Times.Once);
+        Assert.Equal(membro.OrganizacaoId, Assert.Single(resultado.Organizacoes).Id);
+        _sessaoMock.Verify(s => s.EntrarAsync(usuario, membro, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(membro.OrganizacaoId, usuario.UltimaOrganizacaoId);
     }
 
     [Fact]
-    public async Task LoginAsync_ComVariosVinculos_ShouldPriorizarUltimaOrganizacaoAcessada()
+    public async Task LoginAsync_ComVariosVinculos_ShouldPriorizarUltimaOrganizacaoEListarTodas()
     {
         var usuario = ConfigurarUsuarioComSenhaValida();
         var primeiro = Membro(usuario, PerfilUsuario.Administrador);
@@ -82,15 +98,18 @@ public class AuthServiceTests
 
         Assert.Equal(ultimoAcessado.OrganizacaoId, resultado.Usuario.OrganizacaoId);
         Assert.Equal("Colaborador", resultado.Usuario.Perfil);
+        Assert.Equal(2, resultado.Organizacoes.Count);
         _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task LoginAsync_SemVinculoAtivo_ShouldThrowDomainException()
+    public async Task LoginAsync_SemVinculoAtivo_ShouldThrowDomainExceptionSemAbrirSessao()
     {
         ConfigurarUsuarioComSenhaValida();
 
         await Assert.ThrowsAsync<DomainException>(() => CriarService().LoginAsync(new LoginCommand("fulano@action.com", "SenhaForte123")));
+
+        _sessaoMock.Verify(s => s.EntrarAsync(It.IsAny<Usuario>(), It.IsAny<Parceiro?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -102,7 +121,9 @@ public class AuthServiceTests
 
         Assert.Equal("AdminGeral", resultado.Usuario.Perfil);
         Assert.Null(resultado.Usuario.OrganizacaoId);
-        _tokenGeneratorMock.Verify(t => t.Generate(admin, null), Times.Once);
+        Assert.True(resultado.EhAdminPlataforma);
+        Assert.Empty(resultado.Organizacoes);
+        _sessaoMock.Verify(s => s.EntrarAsync(admin, null, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -125,7 +146,7 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task CadastrarOrganizacaoAsync_ComDadosValidos_ShouldCriarOrganizacaoUsuarioEMembroAdministrador()
+    public async Task CadastrarOrganizacaoAsync_ComDadosValidos_ShouldCriarOrganizacaoUsuarioMembroEAbrirSessao()
     {
         _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash");
         Parceiro? membroCriado = null;
@@ -142,6 +163,7 @@ public class AuthServiceTests
         _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
         _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Once);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Once);
+        _sessaoMock.Verify(s => s.EntrarAsync(It.IsAny<Usuario>(), membroCriado, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -164,5 +186,106 @@ public class AuthServiceTests
 
         _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Never);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ObterSessaoAtualAsync_ShouldRefletirOrganizacaoAtivaDaSessaoEListarVinculos()
+    {
+        var organizacaoAtiva = Guid.NewGuid();
+        var usuario = ConfigurarUsuarioDaSessao(organizacaoAtiva);
+        var outro = Membro(usuario, PerfilUsuario.Administrador);
+        var ativo = Parceiro.Create(organizacaoAtiva, usuario.Nome, null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Qa, 0m, PerfilUsuario.Colaborador, usuario.Id);
+        ConfigurarVinculos(usuario, outro, ativo);
+
+        var sessao = await CriarService().ObterSessaoAtualAsync();
+
+        Assert.Equal(organizacaoAtiva, sessao.Usuario.OrganizacaoId);
+        Assert.Equal("Colaborador", sessao.Usuario.Perfil);
+        Assert.Equal(2, sessao.Organizacoes.Count);
+    }
+
+    [Fact]
+    public async Task TrocarOrganizacaoAsync_ComVinculoAtivo_ShouldReemitirSessaoERegistrarUltimoAcesso()
+    {
+        var usuario = ConfigurarUsuarioDaSessao(Guid.NewGuid());
+        var destino = Membro(usuario, PerfilUsuario.Gestor);
+        ConfigurarVinculos(usuario, Membro(usuario, PerfilUsuario.Administrador), destino);
+
+        var sessao = await CriarService().TrocarOrganizacaoAsync(new TrocarOrganizacaoCommand(destino.OrganizacaoId));
+
+        Assert.Equal(destino.OrganizacaoId, sessao.Usuario.OrganizacaoId);
+        Assert.Equal("Gestor", sessao.Usuario.Perfil);
+        Assert.Equal(destino.OrganizacaoId, usuario.UltimaOrganizacaoId);
+        _sessaoMock.Verify(s => s.EntrarAsync(usuario, destino, It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TrocarOrganizacaoAsync_SemVinculoNaOrganizacao_ShouldThrowDomainExceptionSemReemitirSessao()
+    {
+        var usuario = ConfigurarUsuarioDaSessao(Guid.NewGuid());
+        ConfigurarVinculos(usuario, Membro(usuario, PerfilUsuario.Administrador));
+
+        await Assert.ThrowsAsync<DomainException>(() => CriarService().TrocarOrganizacaoAsync(new TrocarOrganizacaoCommand(Guid.NewGuid())));
+
+        _sessaoMock.Verify(s => s.EntrarAsync(It.IsAny<Usuario>(), It.IsAny<Parceiro?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ValidarSessaoAsync_ComDadosIguaisAosDoBanco_ShouldRetornarTrue()
+    {
+        var usuario = ConfigurarUsuarioDaSessao();
+        var membro = Membro(usuario, PerfilUsuario.Gestor);
+        ConfigurarVinculos(usuario, membro);
+
+        var valida = await CriarService().ValidarSessaoAsync(
+            new ValidarSessaoQuery(usuario.Id, usuario.SecurityStamp, membro.OrganizacaoId, membro.Id, PerfilUsuario.Gestor));
+
+        Assert.True(valida);
+    }
+
+    [Fact]
+    public async Task ValidarSessaoAsync_ComSecurityStampRenovado_ShouldRetornarFalse()
+    {
+        var usuario = ConfigurarUsuarioDaSessao();
+        var membro = Membro(usuario, PerfilUsuario.Gestor);
+        ConfigurarVinculos(usuario, membro);
+        var stampDaSessao = usuario.SecurityStamp;
+
+        usuario.RenovarSecurityStamp();
+
+        Assert.False(await CriarService().ValidarSessaoAsync(
+            new ValidarSessaoQuery(usuario.Id, stampDaSessao, membro.OrganizacaoId, membro.Id, PerfilUsuario.Gestor)));
+    }
+
+    [Fact]
+    public async Task ValidarSessaoAsync_QuandoPerfilDoVinculoMudou_ShouldRetornarFalse()
+    {
+        var usuario = ConfigurarUsuarioDaSessao();
+        var membro = Membro(usuario, PerfilUsuario.Colaborador);
+        ConfigurarVinculos(usuario, membro);
+
+        Assert.False(await CriarService().ValidarSessaoAsync(
+            new ValidarSessaoQuery(usuario.Id, usuario.SecurityStamp, membro.OrganizacaoId, membro.Id, PerfilUsuario.Administrador)));
+    }
+
+    [Fact]
+    public async Task ValidarSessaoAsync_QuandoVinculoNaoEstaMaisAtivo_ShouldRetornarFalse()
+    {
+        var usuario = ConfigurarUsuarioDaSessao();
+
+        Assert.False(await CriarService().ValidarSessaoAsync(
+            new ValidarSessaoQuery(usuario.Id, usuario.SecurityStamp, Guid.NewGuid(), Guid.NewGuid(), PerfilUsuario.Colaborador)));
+    }
+
+    [Fact]
+    public async Task ValidarSessaoAsync_SemOrganizacao_ShouldValerApenasParaAdminDaPlataforma()
+    {
+        var comum = ConfigurarUsuarioDaSessao();
+        var admin = Usuario.CriarAdminPlataforma("Admin", "admin@action.com", "hash");
+        _usuarioRepositoryMock.Setup(r => r.GetByIdAsync(admin.Id, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
+
+        Assert.False(await CriarService().ValidarSessaoAsync(new ValidarSessaoQuery(comum.Id, comum.SecurityStamp, null, null, null)));
+        Assert.True(await CriarService().ValidarSessaoAsync(new ValidarSessaoQuery(admin.Id, admin.SecurityStamp, null, null, null)));
     }
 }

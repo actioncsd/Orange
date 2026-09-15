@@ -9,11 +9,20 @@ export interface UsuarioAutenticado {
   parceiroId: string | null;
   nome: string;
   email: string;
+  /** Perfil na organização ativa. */
   perfil: Perfil;
 }
 
-export interface LoginResult {
-  token: string;
-  expiraEm: string;
+export interface OrganizacaoDaSessao {
+  id: string;
+  nome: string;
+  perfil: Perfil;
+}
+
+/** Sessão aberta no cookie HttpOnly: nada disso é guardado no navegador além do estado em memória. */
+export interface Sessao {
   usuario: UsuarioAutenticado;
+  ehAdminPlataforma: boolean;
+  /** Organizações em que o usuário tem vínculo ativo (para o seletor de organização). */
+  organizacoes: OrganizacaoDaSessao[];
 }

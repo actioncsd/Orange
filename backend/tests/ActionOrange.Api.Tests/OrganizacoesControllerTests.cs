@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Xunit;
 
 namespace ActionOrange.Api.Tests;
@@ -32,13 +33,31 @@ public class OrganizacoesControllerTests(CustomWebApplicationFactory factory) : 
     }
 
     [Fact]
-    public async Task Create_AsAdministrador_ShouldReturnForbidden()
+    public async Task Create_ComoUsuarioAutenticado_ShouldCriarOrganizacaoETornarUsuarioAdministradorDela()
     {
-        var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var (client, organizacaoOriginal) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
         var response = await client.PostAsJsonAsync("/api/organizacoes", ValidRequest());
+        var novaOrganizacao = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var sessao = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        // A sessão continua na organização original; a nova aparece na lista para troca, com perfil Administrador.
+        Assert.Equal(organizacaoOriginal, sessao.GetProperty("usuario").GetProperty("organizacaoId").GetGuid());
+        var nova = Assert.Single(sessao.GetProperty("organizacoes").EnumerateArray(), o => o.GetProperty("id").GetGuid() == novaOrganizacao);
+        Assert.Equal("Administrador", nova.GetProperty("perfil").GetString());
+    }
+
+    [Fact]
+    public async Task Create_ComCnpjJaCadastrado_ShouldReturnBadRequest()
+    {
+        var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var request = ValidRequest();
+
+        (await client.PostAsJsonAsync("/api/organizacoes", request)).EnsureSuccessStatusCode();
+        var duplicada = await client.PostAsJsonAsync("/api/organizacoes", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, duplicada.StatusCode);
     }
 
     [Fact]

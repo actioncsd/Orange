@@ -32,7 +32,6 @@ public static class DependencyInjection
         services.AddSingleton<IDateProvider, SystemDateProvider>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
-        services.AddScoped<ITokenGenerator, JwtTokenGenerator>();
 
         // Quando 'Brevo:ApiKey' está configurada, o envio de e-mail usa a API HTTP do Brevo
         // (contorna bloqueios de porta SMTP em hosts como o Render). Sem essa chave, cai no SMTP

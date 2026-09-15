@@ -12,10 +12,11 @@ public class FiltroTenantTests
 {
     private sealed class TenantFixo(Guid organizacaoId) : ITenantContext
     {
+        public Guid? UsuarioId => null;
         public Guid OrganizacaoId { get; } = organizacaoId;
         public Guid? ParceiroId => null;
         public PerfilUsuario? Perfil => PerfilUsuario.Administrador;
-        public bool EhAdminGeral => false;
+        public bool EhAdminPlataforma => false;
     }
 
     private static AppDbContext CriarContexto(string banco, Guid organizacaoId) => new(

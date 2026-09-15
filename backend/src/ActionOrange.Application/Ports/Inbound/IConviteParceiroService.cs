@@ -14,5 +14,5 @@ public interface IConviteParceiroService
 
     Task<ValidarConviteDto> ValidarTokenAsync(string token, CancellationToken cancellationToken = default);
 
-    Task<LoginResultDto> AceitarAsync(AceitarConviteParceiroCommand comando, CancellationToken cancellationToken = default);
+    Task<SessaoDto> AceitarAsync(AceitarConviteParceiroCommand comando, CancellationToken cancellationToken = default);
 }

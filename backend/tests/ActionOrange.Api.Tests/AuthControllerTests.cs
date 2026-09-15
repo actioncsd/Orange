@@ -7,7 +7,7 @@ namespace ActionOrange.Api.Tests;
 public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
     [Fact]
-    public async Task Login_WithValidCredentials_ShouldReturnToken()
+    public async Task Login_WithValidCredentials_ShouldReturnOk()
     {
         var client = factory.CreateClient();
         var (_, _, email, senha) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
@@ -81,12 +81,11 @@ public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task LoginProtectedEndpoint_WithTokenFromDifferentRole_ShouldRespectAuthorization()
+    public async Task LoginProtectedEndpoint_WithSessionFromDifferentRole_ShouldRespectAuthorization()
     {
         var client = factory.CreateClient();
         var (organizacaoId, _, email, senha) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
-        var token = await TestAuthHelper.LoginAsync(client, email, senha);
-        TestAuthHelper.AutenticarComo(client, token);
+        await TestAuthHelper.LoginAsync(client, email, senha);
 
         var parceiroResponse = await client.PostAsJsonAsync("/api/parceiros", new
         {
@@ -112,8 +111,7 @@ public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFi
         });
         Assert.Equal(HttpStatusCode.Created, usuarioResponse.StatusCode);
 
-        var colaboradorToken = await TestAuthHelper.LoginAsync(client, colaboradorEmail, "SenhaForte123");
-        TestAuthHelper.AutenticarComo(client, colaboradorToken);
+        await TestAuthHelper.LoginAsync(client, colaboradorEmail, "SenhaForte123");
 
         var tentativaCriarParceiro = await client.PostAsJsonAsync("/api/parceiros", new
         {

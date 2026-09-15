@@ -11,6 +11,7 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/apontamentos")]
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
 [Authorize(Roles = "AdminGeral,Administrador,Gestor,Colaborador")]
 public class ApontamentosController(IApontamentoService apontamentoService) : ControllerBase
 {

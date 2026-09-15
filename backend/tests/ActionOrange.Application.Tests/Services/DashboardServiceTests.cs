@@ -34,9 +34,9 @@ public class DashboardServiceTests
     }
 
     [Fact]
-    public async Task ObterAsync_QuandoAdminGeral_ShouldFicarRestritoAPropriaOrganizacao()
+    public async Task ObterAsync_QuandoAdminDaPlataforma_ShouldFicarRestritoAOrganizacaoDaSessao()
     {
-        var tenant = new FakeTenantContext(OrganizacaoId, perfil: null, ehAdminGeral: true);
+        var tenant = new FakeTenantContext(OrganizacaoId, perfil: null, ehAdminPlataforma: true);
 
         await new DashboardService(_repositoryMock.Object, tenant).ObterAsync(Consulta);
 

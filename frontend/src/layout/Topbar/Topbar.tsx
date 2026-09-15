@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FiMenu, FiMoon, FiSun, FiLogOut } from 'react-icons/fi';
 import { useAuth } from '../../shared/context/AuthContext';
 import { useTheme } from '../../shared/context/ThemeContext';
+import { OrganizacaoSwitcher } from './OrganizacaoSwitcher';
 import styles from './Topbar.module.css';
 
 interface TopbarProps {
@@ -25,7 +26,8 @@ export function Topbar({ titulo, onAbrirMenu }: TopbarProps) {
         <button className="btn btn-sm btn-outline-secondary d-md-none" aria-label="Abrir menu" onClick={onAbrirMenu}>
           <FiMenu aria-hidden="true" />
         </button>
-        <h2 className="h6 mb-0 text-truncate">{titulo}</h2>
+        <h2 className="h6 mb-0 text-truncate d-none d-sm-block">{titulo}</h2>
+        <OrganizacaoSwitcher />
       </div>
 
       <div className="d-flex align-items-center gap-2 flex-shrink-0">

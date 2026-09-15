@@ -10,6 +10,8 @@ public sealed record AtualizarOrganizacaoCommand(
 
 public sealed record LoginCommand(string Email, string Senha);
 
+public sealed record TrocarOrganizacaoCommand(Guid OrganizacaoId);
+
 public sealed record CadastrarOrganizacaoCommand(
     string Cnpj, string Nome, string RazaoSocial, string Endereco, string Bairro,
     string Cidade, string Cep, string Uf, string Email, string Telefone, decimal PercentualImposto,

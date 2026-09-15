@@ -10,6 +10,7 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/relatorios")]
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
 [Authorize]
 public class RelatoriosController(IRelatorioService relatorioService) : ControllerBase
 {

@@ -15,7 +15,7 @@ import { FiEye, FiEyeOff } from 'react-icons/fi';
 export function CadastroParceiro() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const { autenticarComResultado } = useAuth();
+    const { recarregarSessao } = useAuth();
 
     const token = searchParams.get('token');
 
@@ -74,7 +74,7 @@ export function CadastroParceiro() {
             setEnviando(true);
             setErro('');
 
-            const resultado = await convitesParceirosService.aceitar({
+            await convitesParceirosService.aceitar({
                 token,
                 nome: nome.trim(),
                 cpf: cpf.trim(),
@@ -83,10 +83,9 @@ export function CadastroParceiro() {
                 confirmarSenha,
             });
 
-            autenticarComResultado(resultado);
+            // O aceite já abre a sessão (cookie) na organização do convite.
+            await recarregarSessao();
             navigate('/');
-
-            // A autenticação/redirect será integrada no próximo passo.
         } catch (error: any) {
             const data = error?.response?.data;
 

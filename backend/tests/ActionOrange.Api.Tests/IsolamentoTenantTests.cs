@@ -167,7 +167,7 @@ public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClass
         var email = await TestAuthHelper.CriarAcessoColaboradorAsync(admin, parceiroId);
 
         var colaborador = factory.CreateClient();
-        TestAuthHelper.AutenticarComo(colaborador, await TestAuthHelper.LoginAsync(colaborador, email, "SenhaForte123"));
+        await TestAuthHelper.LoginAsync(colaborador, email, "SenhaForte123");
 
         return colaborador;
     }

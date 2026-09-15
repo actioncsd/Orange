@@ -20,7 +20,8 @@ public class ConviteParceiroServiceTests
     private readonly Mock<IUsuarioRepository> _usuarioRepositoryMock = new();
     private readonly Mock<IPlanejamentoProjetoRepository> _planejamentoRepositoryMock = new();
     private readonly Mock<IPasswordHasher> _passwordHasherMock = new();
-    private readonly Mock<ITokenGenerator> _tokenGeneratorMock = new();
+    private readonly Mock<IOrganizacaoRepository> _organizacaoRepositoryMock = new();
+    private readonly Mock<ISessaoAutenticada> _sessaoMock = new();
     private readonly Mock<ISecureTokenGenerator> _secureTokenGeneratorMock = new();
     private readonly Mock<IEmailSender> _emailSenderMock = new();
     private readonly Mock<IDateProvider> _dateProviderMock = new();
@@ -36,8 +37,8 @@ public class ConviteParceiroServiceTests
 
     private ConviteParceiroService CriarService() => new(
         _conviteRepositoryMock.Object, _projetoRepositoryMock.Object, _parceiroRepositoryMock.Object,
-        _usuarioRepositoryMock.Object, _planejamentoRepositoryMock.Object, _passwordHasherMock.Object,
-        _tokenGeneratorMock.Object, _secureTokenGeneratorMock.Object, _emailSenderMock.Object,
+        _usuarioRepositoryMock.Object, _organizacaoRepositoryMock.Object, _planejamentoRepositoryMock.Object,
+        _passwordHasherMock.Object, _sessaoMock.Object, _secureTokenGeneratorMock.Object, _emailSenderMock.Object,
         _dateProviderMock.Object, _unitOfWorkMock.Object, _tenantContext,
         Options.Create(new ConviteParceiroOptions { ValidadeHoras = 48, UrlCadastro = "http://localhost:5173/cadastro-parceiro" }));
 
@@ -106,14 +107,17 @@ public class ConviteParceiroServiceTests
         _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync("parceiro@empresa.com.br", It.IsAny<CancellationToken>())).ReturnsAsync((Usuario?)null);
         _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash-senha");
-        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>(), It.IsAny<Parceiro?>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
+        _organizacaoRepositoryMock.Setup(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         var comando = new AceitarConviteParceiroCommand(
             "token-x", "Fulano da Silva", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, "SenhaForte123", "SenhaForte123");
 
         var resultado = await CriarService().AceitarAsync(comando);
 
-        Assert.Equal("jwt-token", resultado.Token);
+        Assert.Equal("Colaborador", resultado.Usuario.Perfil);
+        Assert.Equal(projeto.OrganizacaoId, resultado.Usuario.OrganizacaoId);
+        _sessaoMock.Verify(s => s.EntrarAsync(
+            It.IsAny<Usuario>(), It.Is<Parceiro?>(p => p != null && p.OrganizacaoId == projeto.OrganizacaoId), It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
         _parceiroRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Parceiro>(), It.IsAny<CancellationToken>()), Times.Once);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -156,7 +160,7 @@ public class ConviteParceiroServiceTests
         _conviteRepositoryMock.Setup(r => r.GetByTokenAsync("token-x", It.IsAny<CancellationToken>())).ReturnsAsync(convite);
         _projetoRepositoryMock.Setup(r => r.GetByIdParaConviteAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _passwordHasherMock.Setup(p => p.Hash(It.IsAny<string>())).Returns("hash-senha");
-        _tokenGeneratorMock.Setup(t => t.Generate(It.IsAny<Usuario>(), It.IsAny<Parceiro?>())).Returns(new TokenGerado("jwt-token", Agora.AddHours(8)));
+        _organizacaoRepositoryMock.Setup(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         Parceiro? parceiroCriado = null;
         Usuario? usuarioCriado = null;

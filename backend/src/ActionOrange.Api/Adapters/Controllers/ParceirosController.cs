@@ -1,4 +1,5 @@
 using ActionOrange.Api.Adapters.Controllers.Requests;
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using AppQueries = ActionOrange.Application.Queries;
@@ -10,6 +11,7 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/parceiros")]
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
 [Authorize]
 public class ParceirosController(IParceiroService parceiroService) : ControllerBase
 {

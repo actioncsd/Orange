@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
@@ -64,6 +63,7 @@ public static class TestAuthHelper
 
         var response = await client.PostAsJsonAsync("/api/auth/cadastro", CadastroRequest(emailAdministrador: email, senha: senha));
         response.EnsureSuccessStatusCode();
+        GuardarTokenCsrf(client, response);
 
         var resultado = await response.Content.ReadFromJsonAsync<JsonElement>();
         var organizacaoId = resultado.GetProperty("organizacao").GetProperty("id").GetGuid();
@@ -146,21 +146,31 @@ public static class TestAuthHelper
         return email;
     }
 
-    public static async Task<string> LoginAsync(HttpClient client, string email, string senha)
+    /// <summary>Entra com e-mail e senha: o cookie fica no cliente e o token CSRF da nova sessão vai para os cabeçalhos.</summary>
+    public static async Task<JsonElement> LoginAsync(HttpClient client, string email, string senha)
     {
         var response = await client.PostAsJsonAsync("/api/auth/login", new { email, senha });
-        var resultado = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return resultado.GetProperty("token").GetString()!;
+        response.EnsureSuccessStatusCode();
+        GuardarTokenCsrf(client, response);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     public static async Task<(HttpClient Client, Guid OrganizacaoId)> ClienteAutenticadoComoAdministradorAsync(HttpClient client)
     {
         var (organizacaoId, _, email, senha) = await CriarOrganizacaoComAdministradorAsync(client);
-        var token = await LoginAsync(client, email, senha);
-        AutenticarComo(client, token);
+        await LoginAsync(client, email, senha);
         return (client, organizacaoId);
     }
 
-    public static void AutenticarComo(HttpClient client, string token)
-        => client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    /// <summary>Guarda o token antiforgery reemitido pela API (ele muda sempre que a identidade da sessão muda).</summary>
+    public static void GuardarTokenCsrf(HttpClient client, HttpResponseMessage response)
+    {
+        if (!response.Headers.TryGetValues(CabecalhoCsrf, out var valores))
+            return;
+
+        client.DefaultRequestHeaders.Remove(CabecalhoCsrf);
+        client.DefaultRequestHeaders.Add(CabecalhoCsrf, valores.First());
+    }
+
+    public const string CabecalhoCsrf = "X-XSRF-TOKEN";
 }

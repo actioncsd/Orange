@@ -2,12 +2,15 @@ using System.Linq.Expressions;
 using ActionOrange.Application.Abstractions;
 using ActionOrange.Domain.Abstractions;
 using ActionOrange.Domain.Entities;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ActionOrange.Infrastructure.Adapters.Persistence.Context;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext) : DbContext(options), IDataProtectionKeyContext
 {
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
     public DbSet<Organizacao> Organizacoes => Set<Organizacao>();
     public DbSet<Conta> Contas => Set<Conta>();
     public DbSet<Parceiro> Parceiros => Set<Parceiro>();

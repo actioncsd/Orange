@@ -1,7 +1,9 @@
+using ActionOrange.Application.Abstractions;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.DTOs;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Application.Ports.Inbound;
+using ActionOrange.Application.Queries;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Domain.Enums;
 using ActionOrange.Domain.Exceptions;
@@ -15,11 +17,12 @@ public class AuthService(
     IOrganizacaoRepository organizacaoRepository,
     IParceiroRepository parceiroRepository,
     IPasswordHasher passwordHasher,
-    ITokenGenerator tokenGenerator,
+    ISessaoAutenticada sessao,
     IUnitOfWork unitOfWork,
+    ITenantContext tenantContext,
     IMapper mapper) : IAuthService
 {
-    public async Task<LoginResultDto> LoginAsync(LoginCommand comando, CancellationToken cancellationToken = default)
+    public async Task<SessaoDto> LoginAsync(LoginCommand comando, CancellationToken cancellationToken = default)
     {
         var usuario = await usuarioRepository.GetByEmailAsync(comando.Email.Trim().ToLowerInvariant(), cancellationToken);
 
@@ -34,15 +37,11 @@ public class AuthService(
         var membroAtivo = vinculos.FirstOrDefault(v => v.OrganizacaoId == usuario.UltimaOrganizacaoId) ?? vinculos.FirstOrDefault();
 
         if (membroAtivo is not null && membroAtivo.OrganizacaoId != usuario.UltimaOrganizacaoId)
-        {
-            usuario.RegistrarAcesso(membroAtivo.OrganizacaoId);
-            await usuarioRepository.UpdateAsync(usuario, cancellationToken);
-            await unitOfWork.SalvarAsync(cancellationToken);
-        }
+            await RegistrarAcessoAsync(usuario, membroAtivo.OrganizacaoId, cancellationToken);
 
-        var token = tokenGenerator.Generate(usuario, membroAtivo);
+        await sessao.EntrarAsync(usuario, membroAtivo, cancellationToken);
 
-        return new LoginResultDto(token.Token, token.ExpiraEm, UsuarioDto.De(usuario, membroAtivo));
+        return await MontarSessaoAsync(usuario, membroAtivo, vinculos, cancellationToken);
     }
 
     public async Task<CadastroOrganizacaoResultDto> CadastrarOrganizacaoAsync(CadastrarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
@@ -64,11 +63,7 @@ public class AuthService(
 
         var organizacao = Organizacao.Create(comando.Cnpj, dados, comando.PercentualImposto);
         var usuario = Usuario.Create(comando.NomeAdministrador, emailAdministrador, passwordHasher.Hash(comando.Senha));
-
-        // Quem cria a organização entra como membro Administrador (função administrativa: não aponta horas).
-        var administrador = Parceiro.Create(
-            organizacao.Id, NomeDoMembro(comando.NomeAdministrador), cpf: null, TipoContratoParceiro.CltPj8Horas,
-            FuncaoParceiro.Administrativo, custoHora: 0m, PerfilUsuario.Administrador, usuario.Id);
+        var administrador = Parceiro.CriarAdministradorDaOrganizacao(organizacao.Id, usuario);
 
         usuario.RegistrarAcesso(organizacao.Id);
 
@@ -77,9 +72,76 @@ public class AuthService(
         await parceiroRepository.AddAsync(administrador, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
 
+        await sessao.EntrarAsync(usuario, administrador, cancellationToken);
+
         return new CadastroOrganizacaoResultDto(mapper.Map<OrganizacaoDto>(organizacao), UsuarioDto.De(usuario, administrador));
     }
 
-    // O nome do parceiro tem limite menor que o do usuário.
-    private static string NomeDoMembro(string nome) => nome.Length <= 40 ? nome : nome[..40];
+    public async Task<SessaoDto> ObterSessaoAtualAsync(CancellationToken cancellationToken = default)
+    {
+        var usuario = await ObterUsuarioDaSessaoAsync(cancellationToken);
+        var vinculos = await parceiroRepository.ListarVinculosAtivosDoUsuarioAsync(usuario.Id, cancellationToken);
+        var membroAtivo = tenantContext.TemOrganizacaoAtiva
+            ? vinculos.FirstOrDefault(v => v.OrganizacaoId == tenantContext.OrganizacaoId)
+            : null;
+
+        return await MontarSessaoAsync(usuario, membroAtivo, vinculos, cancellationToken);
+    }
+
+    public async Task<SessaoDto> TrocarOrganizacaoAsync(TrocarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
+    {
+        var usuario = await ObterUsuarioDaSessaoAsync(cancellationToken);
+        var vinculos = await parceiroRepository.ListarVinculosAtivosDoUsuarioAsync(usuario.Id, cancellationToken);
+
+        // A lista já considera só vínculos ativos em organizações não suspensas.
+        var membro = vinculos.FirstOrDefault(v => v.OrganizacaoId == comando.OrganizacaoId)
+            ?? throw new DomainException("Você não possui acesso ativo a esta organização.");
+
+        await RegistrarAcessoAsync(usuario, membro.OrganizacaoId, cancellationToken);
+        await sessao.EntrarAsync(usuario, membro, cancellationToken);
+
+        return await MontarSessaoAsync(usuario, membro, vinculos, cancellationToken);
+    }
+
+    public Task SairAsync(CancellationToken cancellationToken = default) => sessao.SairAsync(cancellationToken);
+
+    public async Task<bool> ValidarSessaoAsync(ValidarSessaoQuery query, CancellationToken cancellationToken = default)
+    {
+        var usuario = await usuarioRepository.GetByIdAsync(query.UsuarioId, cancellationToken);
+
+        if (usuario is null || !usuario.Ativo || usuario.SecurityStamp != query.SecurityStamp)
+            return false;
+
+        // Sessão sem organização selecionada só existe para o administrador da plataforma.
+        if (query.OrganizacaoId is null)
+            return usuario.EhAdminPlataforma;
+
+        var vinculos = await parceiroRepository.ListarVinculosAtivosDoUsuarioAsync(usuario.Id, cancellationToken);
+
+        return vinculos.Any(v => v.OrganizacaoId == query.OrganizacaoId && v.Id == query.ParceiroId && v.Perfil == query.Perfil);
+    }
+
+    private async Task<Usuario> ObterUsuarioDaSessaoAsync(CancellationToken cancellationToken)
+    {
+        var usuarioId = tenantContext.UsuarioId ?? throw new DomainException("Sessão não encontrada.");
+
+        return await usuarioRepository.GetByIdAsync(usuarioId, cancellationToken)
+            ?? throw new DomainException("Sessão não encontrada.");
+    }
+
+    private async Task RegistrarAcessoAsync(Usuario usuario, Guid organizacaoId, CancellationToken cancellationToken)
+    {
+        usuario.RegistrarAcesso(organizacaoId);
+        await usuarioRepository.UpdateAsync(usuario, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
+    }
+
+    private async Task<SessaoDto> MontarSessaoAsync(
+        Usuario usuario, Parceiro? membroAtivo, IReadOnlyList<Parceiro> vinculos, CancellationToken cancellationToken)
+    {
+        var organizacoes = await organizacaoRepository.ListarPorIdsAsync(
+            vinculos.Select(v => v.OrganizacaoId).Distinct().ToList(), cancellationToken);
+
+        return SessaoDto.De(usuario, membroAtivo, vinculos, organizacoes);
+    }
 }

@@ -74,7 +74,7 @@ public class Usuario
         UltimaOrganizacaoId = organizacaoId;
     }
 
-    /// <summary>Invalida as sessões abertas (troca de senha, inativação, mudança de perfil).</summary>
+    /// <summary>Invalida todas as sessões abertas da identidade (ex.: troca de senha, inativação do usuário).</summary>
     public void RenovarSecurityStamp() => SecurityStamp = Guid.NewGuid();
 
     public void Ativar() => Ativo = true;

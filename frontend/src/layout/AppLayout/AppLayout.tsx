@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../../shared/context/AuthContext';
 import { Sidebar } from '../Sidebar/Sidebar';
 import { Topbar } from '../Topbar/Topbar';
 
@@ -11,12 +12,13 @@ const TITULOS: Record<string, string> = {
   '/contas': 'Contas',
   '/organizacao': 'Organização',
   '/usuarios': 'Usuários',
-  '/vinculos': 'Vínculos',
+  '/organizacoes/nova': 'Nova organização',
 };
 
 export function AppLayout() {
   const [menuAberto, setMenuAberto] = useState(false);
   const location = useLocation();
+  const { usuario } = useAuth();
   const titulo = TITULOS[location.pathname] ?? 'Action Orange';
 
   return (
@@ -25,7 +27,8 @@ export function AppLayout() {
       <div className="d-flex flex-column flex-grow-1 min-w-0">
         <Topbar titulo={titulo} onAbrirMenu={() => setMenuAberto(true)} />
         <main className="flex-grow-1 p-3 p-md-4 overflow-auto">
-          <Outlet />
+          {/* Trocar de organização remonta a página, que recarrega os dados já com a nova organização. */}
+          <Outlet key={usuario?.organizacaoId ?? 'sem-organizacao'} />
         </main>
       </div>
     </div>

@@ -82,12 +82,8 @@ public class UsuarioService(
         if (comando.ParceiroId is not null && comando.ParceiroId != membro.Id)
             throw new DomainException("Não é possível trocar o parceiro vinculado a um acesso existente.");
 
-        if (membro.Perfil != comando.Perfil)
-        {
-            membro.DefinirPerfil(comando.Perfil);
-            usuario.RenovarSecurityStamp();
-        }
-
+        // Mudar o perfil derruba só a sessão aberta nesta organização: a validação da sessão compara o perfil do vínculo.
+        membro.DefinirPerfil(comando.Perfil);
         usuario.AtualizarNome(comando.Nome);
 
         await parceiroRepository.UpdateAsync(membro, cancellationToken);
@@ -112,12 +108,11 @@ public class UsuarioService(
     {
         var (usuario, membro) = await ObterUsuarioDoTenantAsync(id, cancellationToken);
 
-        // Inativa apenas o acesso a esta organização; a identidade continua válida nas demais.
+        // Inativa apenas o acesso a esta organização: a sessão aberta nela cai na próxima validação, mas a identidade
+        // (e as sessões em outras organizações) continua válida — um tenant não derruba o usuário dos demais.
         membro.Inativar();
-        usuario.RenovarSecurityStamp();
 
         await parceiroRepository.UpdateAsync(membro, cancellationToken);
-        await usuarioRepository.UpdateAsync(usuario, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
 
         return UsuarioDto.De(usuario, membro);

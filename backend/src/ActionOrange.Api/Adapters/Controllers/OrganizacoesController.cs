@@ -1,3 +1,4 @@
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Domain.Exceptions;
@@ -16,12 +17,14 @@ public class OrganizacoesController(IOrganizacaoService organizacaoService) : Co
         => Ok(await organizacaoService.ListAsync(cancellationToken));
 
     [HttpGet("atual")]
+    [Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
     [Authorize(Roles = "Administrador,Gestor,Colaborador")]
     public async Task<IActionResult> GetAtual(CancellationToken cancellationToken)
         => Ok(await organizacaoService.GetAtualAsync(cancellationToken));
 
+    // Qualquer usuário autenticado pode abrir uma nova organização (e vira Administrador dela).
     [HttpPost]
-    [Authorize(Roles = "AdminGeral")]
+    [Authorize]
     public async Task<IActionResult> Create([FromBody] CriarOrganizacaoCommand comando, CancellationToken cancellationToken)
     {
         try

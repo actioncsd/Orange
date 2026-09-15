@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { LoginResult } from '../types/Auth';
+import type { Sessao } from '../types/Auth';
 
 export type StatusConvite =
   | 'Pendente'
@@ -84,8 +84,8 @@ export const convitesParceirosService = {
 
   async aceitar(
     input: AceitarConviteParceiroInput,
-  ): Promise<LoginResult> {
-    const { data } = await api.post<LoginResult>(
+  ): Promise<Sessao> {
+    const { data } = await api.post<Sessao>(
       '/api/convites-parceiros/aceitar',
       input,
     );

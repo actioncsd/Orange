@@ -82,4 +82,21 @@ public class ParceiroTests
 
         Assert.Equal(usuarioId, parceiro.UsuarioId);
     }
+
+    [Fact]
+    public void CriarAdministradorDaOrganizacao_ShouldCriarMembroAdministrativoComDadosDaIdentidade()
+    {
+        var organizacaoId = Guid.NewGuid();
+        var usuario = Usuario.Create(new string('N', 60), "admin@action.com", "hash", "111.444.777-35");
+
+        var membro = Parceiro.CriarAdministradorDaOrganizacao(organizacaoId, usuario);
+
+        Assert.Equal(organizacaoId, membro.OrganizacaoId);
+        Assert.Equal(usuario.Id, membro.UsuarioId);
+        Assert.Equal(PerfilUsuario.Administrador, membro.Perfil);
+        Assert.Equal(FuncaoParceiro.Administrativo, membro.Funcao);
+        Assert.Equal(0m, membro.CustoHora);
+        Assert.Equal(40, membro.Nome.Length);
+        Assert.Equal(usuario.Cpf, membro.Cpf);
+    }
 }
