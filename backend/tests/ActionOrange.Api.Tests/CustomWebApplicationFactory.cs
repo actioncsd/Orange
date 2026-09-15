@@ -1,4 +1,5 @@
 using ActionOrange.Api.Adapters.Security;
+using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         // O cookie de sessão é Secure: o cliente de teste precisa falar HTTPS para reenviá-lo.
         ClientOptions.BaseAddress = new Uri("https://localhost");
     }
+
+    /// <summary>E-mails "enviados" pela API (convites), para os testes lerem o token do link.</summary>
+    public FakeEmailSender Emails { get; } = new();
 
     /// <summary>Limite de tentativas por minuto nos endpoints de autenticação (alto para não interferir nos testes).</summary>
     protected virtual int TentativasPorMinuto => int.MaxValue;
@@ -36,6 +40,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseInMemoryDatabase(_databaseName));
+
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
 
             services.PostConfigure<AutenticacaoOptions>(options =>
             {

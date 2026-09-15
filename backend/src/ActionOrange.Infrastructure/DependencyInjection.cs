@@ -26,7 +26,8 @@ public static class DependencyInjection
         services.AddScoped<IApontamentoProjetoRepository, ApontamentoProjetoRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
-        services.AddScoped<IConviteParceiroRepository, ConviteParceiroRepository>();
+        services.AddScoped<IConviteRepository, ConviteRepository>();
+        services.AddScoped<IMinhaAreaRepository, MinhaAreaRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         services.AddSingleton<IDateProvider, SystemDateProvider>();

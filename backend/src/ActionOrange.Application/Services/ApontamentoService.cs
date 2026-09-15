@@ -66,16 +66,8 @@ public class ApontamentoService(
         var parceiro = await ObterParceiroNoEscopoAsync(parceiroId, cancellationToken);
 
         var apontamentosDoDia = await apontamentoRepository.GetByParceiroEDataAsync(parceiroId, data, cancellationToken);
-        var horasTotais = apontamentosDoDia.Sum(a => a.HorasAlocadas);
-        var horasContratadas = parceiro.TipoContrato.CargaHorariaDiaria();
 
-        if (horasContratadas is null)
-            return new ResumoHorasDiaDto(horasTotais, null, true, null);
-
-        var completo = horasTotais >= horasContratadas.Value;
-        var mensagem = completo ? null : $"Completar {horasContratadas.Value} horas diárias";
-
-        return new ResumoHorasDiaDto(horasTotais, horasContratadas, completo, mensagem);
+        return ResumoHorasDiaDto.Calcular(apontamentosDoDia.Sum(a => a.HorasAlocadas), parceiro.TipoContrato);
     }
 
     private async Task<Parceiro> ObterParceiroNoEscopoAsync(Guid parceiroId, CancellationToken cancellationToken)

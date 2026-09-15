@@ -1,4 +1,3 @@
-import { CadastroParceiro } from './pages/CadastroParceiro/CadastroParceiro';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './shared/context/AuthContext';
 import { ThemeProvider } from './shared/context/ThemeContext';
@@ -7,7 +6,9 @@ import { ProtectedRoute } from './shared/routes/ProtectedRoute';
 import { AppLayout } from './layout/AppLayout/AppLayout';
 import { Login } from './pages/Login/Login';
 import { Registrar } from './pages/Registrar/Registrar';
+import { AceitarConvite } from './pages/AceitarConvite/AceitarConvite';
 import { Apontamentos } from './pages/Apontamentos/Apontamentos';
+import { MeusProjetos } from './pages/MeusProjetos/MeusProjetos';
 import { Dashboard } from './pages/Dashboard/Dashboard';
 import { Projetos } from './pages/Projetos/Projetos';
 import { Parceiros } from './pages/Parceiros/Parceiros';
@@ -28,11 +29,14 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/registrar" element={<Registrar />} />
-              <Route path="/cadastro-parceiro" element={<CadastroParceiro />} />
+              <Route path="/convite" element={<AceitarConvite />} />
+              {/* Links de convites enviados antes da Fase 4 apontam para esta rota. */}
+              <Route path="/cadastro-parceiro" element={<AceitarConvite />} />
 
               <Route element={<ProtectedRoute perfisPermitidos={[...TODOS_OS_PERFIS]} />}>
                 <Route element={<AppLayout />}>
                   <Route path="/" element={<Apontamentos />} />
+                  <Route path="/meus-projetos" element={<MeusProjetos />} />
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/relatorios" element={<Relatorios />} />
                   <Route path="/organizacoes/nova" element={<NovaOrganizacao />} />

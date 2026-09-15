@@ -39,6 +39,21 @@ public class ParceiroRepository(AppDbContext context) : IParceiroRepository
             .AnyAsync(x => x.OrganizacaoId == organizacaoId && x.Cpf == valorCpf, cancellationToken);
     }
 
+    public async Task<Parceiro?> GetMembroDoUsuarioNaOrganizacaoAsync(Guid organizacaoId, Guid usuarioId, CancellationToken cancellationToken = default)
+        => await context.Parceiros.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.OrganizacaoId == organizacaoId && x.UsuarioId == usuarioId, cancellationToken);
+
+    public async Task<Parceiro?> GetByIdNaOrganizacaoAsync(Guid organizacaoId, Guid id, CancellationToken cancellationToken = default)
+        => await context.Parceiros.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.OrganizacaoId == organizacaoId && x.Id == id, cancellationToken);
+
+    public async Task<Parceiro?> GetByCpfNaOrganizacaoAsync(Guid organizacaoId, string cpf, CancellationToken cancellationToken = default)
+    {
+        var valorCpf = Cpf.Create(cpf);
+        return await context.Parceiros.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(x => x.OrganizacaoId == organizacaoId && x.Cpf == valorCpf, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Parceiro>> SearchAsync(FiltroParceiro filtro, CancellationToken cancellationToken = default)
     {
         var query = context.Parceiros.AsNoTracking().AsQueryable();

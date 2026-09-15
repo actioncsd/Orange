@@ -99,4 +99,34 @@ public class ParceiroTests
         Assert.Equal(40, membro.Nome.Length);
         Assert.Equal(usuario.Cpf, membro.Cpf);
     }
+
+    [Fact]
+    public void AssumirPorConvite_ShouldVincularUsuarioEAplicarCondicoesDoConvite()
+    {
+        var legado = Parceiro.Create(Guid.NewGuid(), "Legado", "111.444.777-35", TipoContratoParceiro.ConsultorPontual, FuncaoParceiro.Qa, 30m);
+        legado.Inativar();
+        var usuario = Usuario.Create("Fulano", "fulano@action.com", "hash", "111.444.777-35");
+        var condicoes = new ActionOrange.Domain.ValueObjects.CondicoesDoConvite(
+            PerfilUsuario.Gestor, FuncaoParceiro.GerenteDeProjetos, TipoContratoParceiro.CltPj8Horas, 90m);
+
+        legado.AssumirPorConvite(usuario, condicoes);
+
+        Assert.Equal(usuario.Id, legado.UsuarioId);
+        Assert.Equal(PerfilUsuario.Gestor, legado.Perfil);
+        Assert.Equal(FuncaoParceiro.GerenteDeProjetos, legado.Funcao);
+        Assert.Equal(90m, legado.CustoHora);
+        Assert.True(legado.Ativo);
+    }
+
+    [Fact]
+    public void AssumirPorConvite_ComCpfDiferenteDoCadastro_ShouldThrowDomainException()
+    {
+        var legado = Parceiro.Create(Guid.NewGuid(), "Legado", "111.444.777-35", TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Qa, 30m);
+        var usuario = Usuario.Create("Outra pessoa", "outra@action.com", "hash", "529.982.247-25");
+        var condicoes = new ActionOrange.Domain.ValueObjects.CondicoesDoConvite(
+            PerfilUsuario.Colaborador, FuncaoParceiro.Qa, TipoContratoParceiro.CltPj8Horas, 30m);
+
+        Assert.Throws<ActionOrange.Domain.Exceptions.DomainException>(() => legado.AssumirPorConvite(usuario, condicoes));
+        Assert.Null(legado.UsuarioId);
+    }
 }

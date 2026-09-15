@@ -19,8 +19,8 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
     public async Task<Projeto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Projetos.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-    // Ignora o filtro de tenant: uso restrito ao fluxo anônimo do convite (validação/aceite por token).
-    public async Task<Projeto?> GetByIdParaConviteAsync(Guid id, CancellationToken cancellationToken = default)
+    // Ignora o filtro de tenant. Uso restrito: aceite de convite (anônimo) e área pessoal, que conferem o vínculo do usuário.
+    public async Task<Projeto?> GetByIdIgnorandoTenantAsync(Guid id, CancellationToken cancellationToken = default)
         => await context.Projetos.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default)

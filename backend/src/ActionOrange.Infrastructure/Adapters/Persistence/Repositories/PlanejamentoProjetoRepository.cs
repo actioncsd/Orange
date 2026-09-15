@@ -23,6 +23,13 @@ public class PlanejamentoProjetoRepository(AppDbContext context) : IPlanejamento
         => await context.PlanejamentosProjeto
             .FirstOrDefaultAsync(x => x.ProjetoId == projetoId && x.ParceiroId == parceiroId && x.Ativo, cancellationToken);
 
+    public async Task<PlanejamentoProjeto?> GetDoParceiroNoProjetoAsync(
+        Guid organizacaoId, Guid projetoId, Guid parceiroId, CancellationToken cancellationToken = default)
+        => await context.PlanejamentosProjeto.IgnoreQueryFilters()
+            .Where(x => x.OrganizacaoId == organizacaoId && x.ProjetoId == projetoId && x.ParceiroId == parceiroId)
+            .OrderByDescending(x => x.Ativo)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<PlanejamentoProjeto>> GetByProjetoIdAsync(Guid projetoId, CancellationToken cancellationToken = default)
         => await context.PlanejamentosProjeto.AsNoTracking().Where(x => x.ProjetoId == projetoId).ToListAsync(cancellationToken);
 }

@@ -5,19 +5,18 @@ import type { ParceiroFormValues } from './components/ParceiroForm/ParceiroForm'
 
 import { ParceirosList } from './components/ParceirosList/ParceirosList';
 
-import { ConviteParceiroForm } from './components/ConviteParceiroForm/ConviteParceiroForm';
-import {
-  ConvitesParceirosList,
-  type ConviteParceiro as ConviteParceiroListItem,
-} from './components/ConvitesParceirosList/ConvitesParceirosList';
+import { ConviteForm } from './components/ConviteForm/ConviteForm';
+import { ConvitesList } from './components/ConvitesList/ConvitesList';
 
 import { parceirosService } from '../../shared/services/parceirosService';
 import { organizacoesService } from '../../shared/services/organizacoesService';
 import { projetosService } from '../../shared/services/projetosService';
-import { convitesParceirosService } from '../../shared/services/convitesParceirosService';
+import { convitesService } from '../../shared/services/convitesService';
 
 import type { Parceiro } from '../../shared/types/Parceiro';
 import type { Projeto } from '../../shared/types/Projeto';
+import type { Convite, EnviarConviteInput } from '../../shared/types/Convite';
+import { mensagemDeErro } from '../../shared/utils/erroApi';
 
 import { FiltroToolbar } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import type { FiltroStatus } from '../../shared/components/FiltroToolbar/FiltroToolbar';
@@ -57,11 +56,13 @@ export function Parceiros() {
   // Convites
   const [mostrarConvite, setMostrarConvite] = useState(false);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
-  const [convites, setConvites] = useState<ConviteParceiroListItem[]>([]);
+  const [convites, setConvites] = useState<Convite[]>([]);
 
   const [carregandoConvites, setCarregandoConvites] = useState(false);
   const [enviandoConvite, setEnviandoConvite] = useState(false);
-  const [reenviandoId, setReenviandoId] = useState<string | null>(null);
+  const [processandoConviteId, setProcessandoConviteId] = useState<string | null>(null);
+  // Muda a cada envio bem-sucedido para limpar o formulário de convite.
+  const [versaoFormConvite, setVersaoFormConvite] = useState(0);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -101,22 +102,7 @@ export function Parceiros() {
     setCarregandoConvites(true);
 
     try {
-      const resultado = await convitesParceirosService.listar();
-
-      const convitesFormatados: ConviteParceiroListItem[] = resultado.map(
-        (convite) => ({
-          id: convite.id,
-          email: convite.email,
-          projeto: `${convite.projetoNome} (${convite.codigoProjeto})`,
-          dataEnvio: new Date(convite.dataEnvio).toLocaleDateString('pt-BR'),
-          status:
-            convite.status === 'CadastroConcluido'
-              ? 'Cadastro Concluído'
-              : convite.status,
-        }),
-      );
-
-      setConvites(convitesFormatados);
+      setConvites(await convitesService.listar());
     } catch {
       mostrarErro('Não foi possível carregar os convites.');
     } finally {
@@ -146,41 +132,48 @@ export function Parceiros() {
     setMostrarConvite(false);
   }
 
-  async function enviarConvite(projetoId: string, email: string) {
+  async function enviarConvite(values: EnviarConviteInput) {
     setEnviandoConvite(true);
 
     try {
-      await convitesParceirosService.enviar({
-        projetoId,
-        email,
-      });
+      // Quem já é membro ativo é alocado direto no projeto, sem e-mail.
+      const resultado = await convitesService.enviar(values);
+      mostrarSucesso(resultado.mensagem);
+      setVersaoFormConvite((versao) => versao + 1);
 
-      mostrarSucesso('Convite enviado com sucesso.');
-
-      await carregarConvites();
-      setMostrarConvite(false);
-    } catch {
-      mostrarErro(
-        'Não foi possível enviar o convite. Verifique o projeto e o e-mail informado.',
-      );
+      await Promise.all([carregarConvites(), carregar()]);
+    } catch (erro) {
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível enviar o convite.'));
     } finally {
       setEnviandoConvite(false);
     }
   }
 
-  async function reenviarConvite(convite: ConviteParceiroListItem) {
-    setReenviandoId(convite.id);
+  async function reenviarConvite(convite: Convite) {
+    setProcessandoConviteId(convite.id);
 
     try {
-      await convitesParceirosService.reenviar(convite.id);
-
+      await convitesService.reenviar(convite.id);
       mostrarSucesso('Convite reenviado com sucesso.');
-
       await carregarConvites();
-    } catch {
-      mostrarErro('Não foi possível reenviar o convite.');
+    } catch (erro) {
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível reenviar o convite.'));
     } finally {
-      setReenviandoId(null);
+      setProcessandoConviteId(null);
+    }
+  }
+
+  async function cancelarConvite(convite: Convite) {
+    setProcessandoConviteId(convite.id);
+
+    try {
+      await convitesService.cancelar(convite.id);
+      mostrarSucesso('Convite cancelado. O link enviado deixa de funcionar.');
+      await carregarConvites();
+    } catch (erro) {
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível cancelar o convite.'));
+    } finally {
+      setProcessandoConviteId(null);
     }
   }
 
@@ -271,7 +264,8 @@ export function Parceiros() {
           <h2 className="h5 mb-0">Convidar Parceiro</h2>
         </div>
 
-        <ConviteParceiroForm
+        <ConviteForm
+          key={versaoFormConvite}
           projetos={projetos}
           enviando={enviandoConvite}
           onSubmit={enviarConvite}
@@ -285,10 +279,11 @@ export function Parceiros() {
         {carregandoConvites ? (
           <Spinner bloco rotulo="Carregando convites..." />
         ) : (
-          <ConvitesParceirosList
+          <ConvitesList
             convites={convites}
-            reenviandoId={reenviandoId}
+            processandoId={processandoConviteId}
             onReenviar={reenviarConvite}
+            onCancelar={cancelarConvite}
           />
         )}
       </div>

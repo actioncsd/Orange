@@ -18,5 +18,10 @@ public interface IParceiroRepository
 
     Task<bool> ExisteComCpfAsync(Guid organizacaoId, string cpf, CancellationToken cancellationToken = default);
 
+    // Organização explícita, sem o filtro de tenant da sessão: aceite de convite (anônimo) e área pessoal.
+    Task<Parceiro?> GetMembroDoUsuarioNaOrganizacaoAsync(Guid organizacaoId, Guid usuarioId, CancellationToken cancellationToken = default);
+    Task<Parceiro?> GetByIdNaOrganizacaoAsync(Guid organizacaoId, Guid id, CancellationToken cancellationToken = default);
+    Task<Parceiro?> GetByCpfNaOrganizacaoAsync(Guid organizacaoId, string cpf, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Parceiro>> SearchAsync(FiltroParceiro filtro, CancellationToken cancellationToken = default);
 }

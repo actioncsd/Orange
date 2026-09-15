@@ -1,69 +1,39 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApontamentoForm } from './components/ApontamentoForm/ApontamentoForm';
 import type { ApontamentoFormValues } from './components/ApontamentoForm/ApontamentoForm';
 import { ApontamentosList } from './components/ApontamentosList/ApontamentosList';
 import { ResumoHorasDia } from './components/ResumoHorasDia/ResumoHorasDia';
-import { parceirosService } from '../../shared/services/parceirosService';
-import { apontamentosService } from '../../shared/services/apontamentosService';
-import type { Parceiro } from '../../shared/types/Parceiro';
-import type { Projeto } from '../../shared/types/Projeto';
-import type { ApontamentoProjeto, ResumoHorasDia as ResumoHorasDiaType } from '../../shared/types/Apontamento';
+import { minhaAreaService } from '../../shared/services/minhaAreaService';
+import type { MeuApontamento, MeuProjeto, ResumoDiaOrganizacao } from '../../shared/types/MinhaArea';
 import { hoje } from '../../shared/utils/date';
-import { useAuth } from '../../shared/context/AuthContext';
+import { mensagemDeErro } from '../../shared/utils/erroApi';
 import { useToast } from '../../shared/context/ToastContext';
 import { Spinner } from '../../shared/components/Spinner/Spinner';
 
+/** Apontamento pessoal: projetos de todas as organizações do usuário, sem escolher parceiro nem trocar de organização. */
 export function Apontamentos() {
-  const { usuario } = useAuth();
   const { mostrarSucesso, mostrarErro } = useToast();
-  const ehParceiro = usuario?.perfil === 'Gestor' || usuario?.perfil === 'Colaborador';
-  const parceiroFixo = ehParceiro ? (usuario?.parceiroId ?? undefined) : undefined;
 
-  const [parceiros, setParceiros] = useState<Parceiro[]>([]);
-  const [projetosVinculados, setProjetosVinculados] = useState<Projeto[]>([]);
-  const [apontamentos, setApontamentos] = useState<ApontamentoProjeto[]>([]);
-  const [resumo, setResumo] = useState<ResumoHorasDiaType | null>(null);
-  const [resumoPreview, setResumoPreview] = useState<ResumoHorasDiaType | null>(null);
-  const [parceiroSelecionado, setParceiroSelecionado] = useState(parceiroFixo ?? '');
+  const [projetos, setProjetos] = useState<MeuProjeto[]>([]);
+  const [carregandoProjetos, setCarregandoProjetos] = useState(true);
+  const [apontamentosDeHoje, setApontamentosDeHoje] = useState<MeuApontamento[]>([]);
+  const [resumosDeHoje, setResumosDeHoje] = useState<ResumoDiaOrganizacao[]>([]);
+  const [resumosDaData, setResumosDaData] = useState<ResumoDiaOrganizacao[]>([]);
   const [salvando, setSalvando] = useState(false);
-  const [carregandoDia, setCarregandoDia] = useState(false);
+  const [carregandoDia, setCarregandoDia] = useState(true);
 
-  useEffect(() => {
-    if (!ehParceiro) {
-      parceirosService.search({ ativo: true }).then(setParceiros).catch(() => setParceiros([]));
-    }
-  }, [ehParceiro]);
-
-  const carregarProjetosVinculados = useCallback((parceiroId: string) => {
-    if (!parceiroId) {
-      setProjetosVinculados([]);
-      return;
-    }
-    parceirosService.listProjetosVinculados(parceiroId).then(setProjetosVinculados).catch(() => setProjetosVinculados([]));
-  }, []);
-
-  useEffect(() => {
-    if (parceiroFixo) carregarProjetosVinculados(parceiroFixo);
-  }, [parceiroFixo, carregarProjetosVinculados]);
-
-  const carregarResumoPreview = useCallback((parceiroId: string, data: string) => {
-    if (!parceiroId || !data) {
-      setResumoPreview(null);
-      return;
-    }
-    apontamentosService.resumoDia(parceiroId, data).then(setResumoPreview).catch(() => setResumoPreview(null));
-  }, []);
-
-  const carregarDia = useCallback(async (parceiroId: string) => {
+  const carregarDia = useCallback(async () => {
     setCarregandoDia(true);
     try {
       const data = hoje();
-      const [apontamentosDoDia, resumoDoDia] = await Promise.all([
-        apontamentosService.listByParceiroEData(parceiroId, data, data),
-        apontamentosService.resumoDia(parceiroId, data),
+      const [apontamentos, resumos] = await Promise.all([
+        minhaAreaService.listarApontamentos(data, data),
+        minhaAreaService.resumoDoDia(data),
       ]);
-      setApontamentos(apontamentosDoDia);
-      setResumo(resumoDoDia);
+      setApontamentosDeHoje(apontamentos);
+      setResumosDeHoje(resumos);
+      setResumosDaData(resumos);
     } catch {
       mostrarErro('Não foi possível carregar os apontamentos do dia.');
     } finally {
@@ -72,54 +42,76 @@ export function Apontamentos() {
   }, [mostrarErro]);
 
   useEffect(() => {
-    if (parceiroFixo) carregarDia(parceiroFixo);
-  }, [parceiroFixo, carregarDia]);
+    minhaAreaService
+      .listarProjetos()
+      .then(setProjetos)
+      .catch(() => mostrarErro('Não foi possível carregar seus projetos.'))
+      .finally(() => setCarregandoProjetos(false));
+    carregarDia();
+  }, [carregarDia, mostrarErro]);
+
+  function carregarResumoDaData(data: string) {
+    if (!data) return;
+    minhaAreaService.resumoDoDia(data).then(setResumosDaData).catch(() => setResumosDaData([]));
+  }
 
   async function handleSubmit(values: ApontamentoFormValues) {
     setSalvando(true);
     try {
-      await apontamentosService.create(values);
+      await minhaAreaService.registrarApontamento(values);
       mostrarSucesso('Apontamento registrado com sucesso.');
-      setParceiroSelecionado(values.parceiroId);
-      await carregarDia(values.parceiroId);
-    } catch {
-      mostrarErro('Não foi possível registrar o apontamento. Verifique se o parceiro tem vínculo ativo com o projeto.');
+      await carregarDia();
+      carregarResumoDaData(values.dataApontamento);
+    } catch (erro) {
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível registrar o apontamento.'));
     } finally {
       setSalvando(false);
     }
   }
 
+  const semProjetoParaApontar = !carregandoProjetos && !projetos.some((projeto) => projeto.podeApontar);
+
   return (
     <div className="d-flex flex-column gap-4">
       <div className="card p-3 p-md-4 border-0 shadow-sm">
         <h2 className="h5 mb-3">Novo Apontamento</h2>
-        <ApontamentoForm
-          parceiros={parceiros}
-          projetos={projetosVinculados}
-          parceiroFixo={parceiroFixo}
-          resumoPreview={resumoPreview}
-          salvando={salvando}
-          onSubmit={handleSubmit}
-          onParceiroOuDataChange={(parceiroId, data) => {
-            carregarProjetosVinculados(parceiroId);
-            carregarResumoPreview(parceiroId, data);
-          }}
-        />
+        {carregandoProjetos ? (
+          <Spinner bloco rotulo="Carregando seus projetos..." />
+        ) : semProjetoParaApontar ? (
+          <p className="text-muted mb-0">
+            Você ainda não está alocado em nenhum projeto em que aponte horas. Quando alguém te convidar para um projeto, ele aparece
+            aqui e em <Link to="/meus-projetos">Meus Projetos</Link>.
+          </p>
+        ) : (
+          <ApontamentoForm
+            projetos={projetos}
+            resumosDaData={resumosDaData}
+            salvando={salvando}
+            onSubmit={handleSubmit}
+            onDataChange={carregarResumoDaData}
+          />
+        )}
       </div>
 
-      {parceiroSelecionado && (
-        <div className="card p-3 p-md-4 border-0 shadow-sm">
-          <h2 className="h5 mb-3">Hoje</h2>
-          {carregandoDia ? (
-            <Spinner bloco rotulo="Carregando apontamentos..." />
-          ) : (
-            <>
-              <ResumoHorasDia resumo={resumo} />
-              <ApontamentosList apontamentos={apontamentos} projetos={projetosVinculados} />
-            </>
-          )}
-        </div>
-      )}
+      <div className="card p-3 p-md-4 border-0 shadow-sm">
+        <h2 className="h5 mb-3">Hoje</h2>
+        {carregandoDia ? (
+          <Spinner bloco rotulo="Carregando apontamentos..." />
+        ) : (
+          <>
+            <div className="mb-2">
+              {resumosDeHoje.map((resumo) => (
+                <ResumoHorasDia
+                  key={resumo.organizacaoId}
+                  resumo={resumo}
+                  rotulo={resumosDeHoje.length > 1 ? resumo.organizacaoNome : undefined}
+                />
+              ))}
+            </div>
+            <ApontamentosList apontamentos={apontamentosDeHoje} />
+          </>
+        )}
+      </div>
     </div>
   );
 }

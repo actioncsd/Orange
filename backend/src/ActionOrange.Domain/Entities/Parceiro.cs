@@ -68,6 +68,29 @@ public class Parceiro : ITenantEntity
             organizacaoId, NomeDoMembro(usuario.Nome), usuario.Cpf?.Value, TipoContratoParceiro.CltPj8Horas,
             FuncaoParceiro.Administrativo, custoHora: 0m, PerfilUsuario.Administrador, usuario.Id);
 
+    /// <summary>Membro criado no aceite de um convite, com as condições definidas por quem convidou.</summary>
+    public static Parceiro CriarMembroConvidado(Guid organizacaoId, Usuario usuario, CondicoesDoConvite condicoes)
+        => Create(
+            organizacaoId, NomeDoMembro(usuario.Nome), usuario.Cpf?.Value, condicoes.TipoContrato,
+            condicoes.Funcao, condicoes.CustoHora, condicoes.Perfil, usuario.Id);
+
+    /// <summary>
+    /// O convidado assume um parceiro já cadastrado sem acesso (legado): o histórico de alocações e apontamentos é
+    /// preservado e as condições do convite passam a valer.
+    /// </summary>
+    public void AssumirPorConvite(Usuario usuario, CondicoesDoConvite condicoes)
+    {
+        if (Cpf is not null && usuario.Cpf is not null && Cpf != usuario.Cpf)
+            throw new DomainException("O CPF da conta não corresponde ao cadastro do parceiro na organização.");
+
+        VincularUsuario(usuario.Id);
+        Perfil = condicoes.Perfil;
+        TipoContrato = condicoes.TipoContrato;
+        Funcao = condicoes.Funcao;
+        CustoHora = condicoes.CustoHora;
+        Ativo = true;
+    }
+
     public static Parceiro Restore(
         Guid id, Guid organizacaoId, Guid? usuarioId, string nome, Cpf? cpf, PerfilUsuario perfil,
         TipoContratoParceiro tipoContrato, FuncaoParceiro funcao, decimal custoHora, bool ativo, DateTime dataEntrada)

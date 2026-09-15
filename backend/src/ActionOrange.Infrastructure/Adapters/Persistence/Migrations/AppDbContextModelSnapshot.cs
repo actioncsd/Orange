@@ -135,11 +135,20 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.ToTable("contas", (string)null);
                 });
 
-            modelBuilder.Entity("ActionOrange.Domain.Entities.ConviteParceiro", b =>
+            modelBuilder.Entity("ActionOrange.Domain.Entities.Convite", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ConvidadoPorUsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CustoHora")
+                        .HasColumnType("numeric(16,2)");
+
+                    b.Property<decimal?>("CustoHoraEspecifico")
+                        .HasColumnType("numeric(16,2)");
 
                     b.Property<DateTime>("DataEnvio")
                         .HasColumnType("timestamp with time zone");
@@ -153,13 +162,29 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<string>("Funcao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("HorasPlanejadas")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("OrganizacaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ParceiroExistenteId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ParceiroId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ProjetoId")
+                    b.Property<string>("Perfil")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ProjetoId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Status")
@@ -167,22 +192,30 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<string>("Token")
+                    b.Property<string>("TipoContrato")
                         .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("token");
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("OrganizacaoId");
 
-                    b.HasIndex("Token")
+                    b.HasIndex("TokenHash")
                         .IsUnique();
 
-                    b.HasIndex("ProjetoId", "Email");
+                    b.HasIndex("OrganizacaoId", "Email");
 
-                    b.ToTable("convites_parceiro", (string)null);
+                    b.ToTable("convites", (string)null);
                 });
 
             modelBuilder.Entity("ActionOrange.Domain.Entities.Organizacao", b =>
