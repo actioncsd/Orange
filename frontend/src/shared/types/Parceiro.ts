@@ -36,14 +36,3 @@ export const ROTULO_FUNCAO_PARCEIRO: Record<FuncaoParceiro, string> = {
   Qa: 'QA',
   Auditor: 'Auditor',
 };
-
-export interface Parceiro {
-  id: string;
-  organizacaoId: string;
-  nome: string;
-  cpf: string;
-  tipoContrato: TipoContratoParceiro;
-  funcao: FuncaoParceiro;
-  custoHora: number;
-  ativo: boolean;
-}

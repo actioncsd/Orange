@@ -3,15 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ProjetoForm } from './ProjetoForm';
 import type { Conta } from '../../../../shared/types/Conta';
-import type { Parceiro } from '../../../../shared/types/Parceiro';
 
 const contas: Conta[] = [
   { id: 'conta1', organizacaoId: 'o1', cnpj: '', nome: 'Cliente X', razaoSocial: '', endereco: '', bairro: '', cidade: '', cep: '', uf: 'SP', email: '', telefone: '', ativo: true },
 ];
 
-const gerentes: Parceiro[] = [
-  { id: 'gerente1', organizacaoId: 'o1', nome: 'Gerente Um', cpf: '', tipoContrato: 'CltPj8Horas', funcao: 'GerenteDeProjetos', custoHora: 100, ativo: true },
-];
+const gerentes = [{ id: 'gerente1', nome: 'Gerente Um' }];
 
 describe('ProjetoForm', () => {
   it('should submit the filled values', async () => {

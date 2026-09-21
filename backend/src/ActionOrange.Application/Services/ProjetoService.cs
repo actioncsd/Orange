@@ -17,20 +17,23 @@ public class ProjetoService(
     IOrganizacaoRepository organizacaoRepository,
     IParceiroRepository parceiroRepository,
     IPlanejamentoProjetoRepository planejamentoRepository,
+    IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IMapper mapper) : IProjetoService
 {
     public async Task<ProjetoDto> CreateAsync(CriarProjetoCommand comando, CancellationToken cancellationToken = default)
     {
         var conta = await ObterContaDoTenantAsync(comando.ContaId, cancellationToken);
-        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, cancellationToken);
+        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, conta.OrganizacaoId, cancellationToken);
         var organizacao = await ObterOrganizacaoDaContaAsync(conta, cancellationToken);
+        await GarantirCodigoDisponivelAsync(comando.CodigoProjeto, projetoId: null, cancellationToken);
 
         var projeto = Projeto.Create(
             conta.OrganizacaoId, conta.Id, comando.CodigoProjeto, comando.Nome, comando.Descricao, gerente.Id,
             comando.TipoProjeto, comando.CustoComercialPlanejado, comando.ValorVenda, organizacao.PercentualImposto);
 
         await projetoRepository.AddAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -39,14 +42,16 @@ public class ProjetoService(
     {
         var projeto = await ObterProjetoDoTenantAsync(id, cancellationToken);
         var conta = await ObterContaDoTenantAsync(projeto.ContaId, cancellationToken);
-        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, cancellationToken);
+        var gerente = await ObterGerenteValidoAsync(comando.GerenteResponsavelId, conta.OrganizacaoId, cancellationToken);
         var organizacao = await ObterOrganizacaoDaContaAsync(conta, cancellationToken);
+        await GarantirCodigoDisponivelAsync(comando.CodigoProjeto, projeto.Id, cancellationToken);
 
         projeto.Update(
             comando.CodigoProjeto, comando.Nome, comando.Descricao, gerente.Id,
             comando.TipoProjeto, comando.CustoComercialPlanejado, comando.ValorVenda, organizacao.PercentualImposto);
 
         await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -57,6 +62,7 @@ public class ProjetoService(
 
         projeto.Ativar();
         await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
@@ -67,130 +73,199 @@ public class ProjetoService(
 
         projeto.Inativar();
         await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<ProjetoDto>(projeto);
     }
 
     public async Task<IReadOnlyList<ProjetoDto>> SearchAsync(BuscarProjetosQuery query, CancellationToken cancellationToken = default)
     {
-        var ehParceiro = tenantContext.Perfil is PerfilUsuario.Gestor or PerfilUsuario.Colaborador;
-
-        if (ehParceiro && tenantContext.ParceiroId is null)
-            return [];
-
         var filtro = mapper.Map<FiltroProjeto>(query);
 
-        var projetos = ehParceiro
-            ? await projetoRepository.SearchVinculadosAoParceiroAsync(tenantContext.ParceiroId!.Value, filtro, cancellationToken)
-            : await projetoRepository.SearchAsync(filtro, cancellationToken);
+        if (tenantContext.Perfil != PerfilUsuario.Administrador)
+        {
+            if (tenantContext.Perfil != PerfilUsuario.Gestor || tenantContext.ParceiroId is null)
+                return [];
 
+            filtro = filtro with { GerenteResponsavelId = tenantContext.ParceiroId };
+        }
+
+        var projetos = await projetoRepository.SearchAsync(filtro, cancellationToken);
         return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
     }
 
-    public async Task<IReadOnlyList<ProjetoDto>> ListVinculadosAoParceiroAsync(Guid parceiroId, CancellationToken cancellationToken = default)
+    public async Task<ProjetoDetalheDto> ObterAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var filtro = new FiltroProjeto(ContaId: null, Busca: null, Ativo: true);
-        var projetos = await projetoRepository.SearchVinculadosAoParceiroAsync(parceiroId, filtro, cancellationToken);
-        return mapper.Map<IReadOnlyList<ProjetoDto>>(projetos);
+        var projeto = await ObterProjetoGerenciavelAsync(id, cancellationToken);
+        var conta = await contaRepository.GetByIdAsync(projeto.ContaId, cancellationToken);
+        var gerente = await parceiroRepository.GetMembroAsync(projeto.GerenteResponsavelId, cancellationToken);
+
+        return new ProjetoDetalheDto(
+            projeto.Id, projeto.CodigoProjeto, projeto.Nome, projeto.Descricao, projeto.TipoProjeto.ToString(),
+            projeto.ContaId, conta?.Nome ?? string.Empty, projeto.GerenteResponsavelId, gerente?.Nome ?? string.Empty,
+            projeto.CustoComercialPlanejado, projeto.ValorVenda, projeto.Impostos, projeto.MargemPlanejada, projeto.Ativo,
+            PodeEditarCadastro: tenantContext.Perfil == PerfilUsuario.Administrador);
     }
 
-    public async Task<PlanejamentoProjetoDto> CreatePlanejamentoAsync(Guid projetoId, CriarPlanejamentoCommand comando, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<AlocacaoEquipeDto>> ListarEquipeAsync(Guid projetoId, CancellationToken cancellationToken = default)
+    {
+        var projeto = await ObterProjetoGerenciavelAsync(projetoId, cancellationToken);
+
+        var equipe = await planejamentoRepository.ListarEquipeAsync(projeto.Id, cancellationToken);
+        return equipe.Select(MontarDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<MembroDisponivelDto>> ListarDisponiveisParaEquipeAsync(Guid projetoId, CancellationToken cancellationToken = default)
+    {
+        var projeto = await ObterProjetoGerenciavelAsync(projetoId, cancellationToken);
+
+        var membros = await parceiroRepository.ListarDisponiveisParaProjetoAsync(projeto.Id, cancellationToken);
+        return membros.Select(m => new MembroDisponivelDto(m.Id, m.Nome, m.Funcao.ToString())).ToList();
+    }
+
+    public async Task<AlocacaoEquipeDto> AdicionarNaEquipeAsync(Guid projetoId, AdicionarNaEquipeCommand comando, CancellationToken cancellationToken = default)
+    {
+        var projeto = await ObterProjetoGerenciavelAsync(projetoId, cancellationToken);
+
+        // O filtro de tenant já esconde membros de outras organizações; a checagem explícita protege a regra.
+        var membro = await parceiroRepository.GetByIdAsync(comando.ParceiroId, cancellationToken);
+        if (membro is null || membro.OrganizacaoId != projeto.OrganizacaoId)
+            throw new DomainException("Membro não encontrado nesta organização.");
+
+        if (!membro.PossuiAcesso)
+            throw new DomainException("Esta pessoa ainda não tem acesso à organização. Envie um convite para ela.");
+
+        if (!membro.Ativo)
+            throw new DomainException("Este membro está inativo na organização.");
+
+        if (await planejamentoRepository.ExisteDoParceiroNoProjetoAsync(projeto.Id, membro.Id, cancellationToken))
+            throw new DomainException("Esta pessoa já faz parte da equipe do projeto. Edite ou reative a alocação existente.");
+
+        var alocacao = PlanejamentoProjeto.Create(
+            projeto.OrganizacaoId, projeto.Id, membro.Id, comando.QuantidadeHorasParceiro, membro.CustoHora, comando.CustoHoraParceiroEspecifico);
+
+        await planejamentoRepository.AddAsync(alocacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
+
+        return await ObterAlocacaoDtoAsync(projeto.Id, alocacao.Id, cancellationToken);
+    }
+
+    public async Task<AlocacaoEquipeDto> AtualizarAlocacaoAsync(
+        Guid projetoId, Guid alocacaoId, AtualizarAlocacaoCommand comando, CancellationToken cancellationToken = default)
+    {
+        var (projeto, alocacao) = await ObterAlocacaoGerenciavelAsync(projetoId, alocacaoId, cancellationToken);
+
+        var membro = await parceiroRepository.GetByIdAsync(alocacao.ParceiroId, cancellationToken)
+            ?? throw new RecursoNaoEncontradoException("Membro não encontrado.");
+
+        alocacao.Atualizar(comando.QuantidadeHorasParceiro, comando.CustoHoraParceiroEspecifico, membro.CustoHora);
+        await planejamentoRepository.UpdateAsync(alocacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
+
+        return await ObterAlocacaoDtoAsync(projeto.Id, alocacao.Id, cancellationToken);
+    }
+
+    public async Task<AlocacaoEquipeDto> AtivarAlocacaoAsync(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken = default)
+    {
+        var (projeto, alocacao) = await ObterAlocacaoGerenciavelAsync(projetoId, alocacaoId, cancellationToken);
+
+        alocacao.Ativar();
+        await planejamentoRepository.UpdateAsync(alocacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
+
+        return await ObterAlocacaoDtoAsync(projeto.Id, alocacao.Id, cancellationToken);
+    }
+
+    public async Task<AlocacaoEquipeDto> InativarAlocacaoAsync(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken = default)
+    {
+        var (projeto, alocacao) = await ObterAlocacaoGerenciavelAsync(projetoId, alocacaoId, cancellationToken);
+
+        alocacao.Inativar();
+        await planejamentoRepository.UpdateAsync(alocacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
+
+        return await ObterAlocacaoDtoAsync(projeto.Id, alocacao.Id, cancellationToken);
+    }
+
+    /// <summary>Administrador gerencia qualquer projeto da organização; Gestor, somente os projetos em que é o gerente responsável.</summary>
+    private async Task<Projeto> ObterProjetoGerenciavelAsync(Guid projetoId, CancellationToken cancellationToken)
     {
         var projeto = await ObterProjetoDoTenantAsync(projetoId, cancellationToken);
 
-        var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(comando.ParceiroId, cancellationToken)
-            ?? throw new DomainException($"Parceiro com id '{comando.ParceiroId}' não encontrado.");
+        var podeGerenciar = tenantContext.Perfil switch
+        {
+            PerfilUsuario.Administrador => true,
+            PerfilUsuario.Gestor => tenantContext.ParceiroId is not null && projeto.GerenteResponsavelId == tenantContext.ParceiroId,
+            _ => false,
+        };
 
-        var vinculosDoProjeto = await planejamentoRepository.GetByProjetoIdAsync(projetoId, cancellationToken);
-        if (vinculosDoProjeto.Any(v => v.ParceiroId == comando.ParceiroId))
-            throw new DomainException($"O parceiro '{parceiro.Nome}' já possui um vínculo com este projeto. Edite o vínculo existente em vez de criar um novo.");
+        if (!podeGerenciar)
+            throw new AcessoNegadoException("Você só pode gerenciar a equipe dos projetos em que é o gerente responsável.");
 
-        var planejamento = PlanejamentoProjeto.Create(
-            projeto.OrganizacaoId, projeto.Id, parceiro.Id, comando.QuantidadeHorasParceiro, parceiro.CustoHora, comando.CustoHoraParceiroEspecifico);
-
-        await planejamentoRepository.AddAsync(planejamento, cancellationToken);
-
-        return mapper.Map<PlanejamentoProjetoDto>(planejamento);
+        return projeto;
     }
 
-    public async Task<PlanejamentoProjetoDto> UpdatePlanejamentoAsync(Guid planejamentoId, AtualizarPlanejamentoCommand comando, CancellationToken cancellationToken = default)
+    private async Task<(Projeto Projeto, PlanejamentoProjeto Alocacao)> ObterAlocacaoGerenciavelAsync(
+        Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken)
     {
-        var planejamento = await ObterPlanejamentoDoTenantAsync(planejamentoId, cancellationToken);
+        var projeto = await ObterProjetoGerenciavelAsync(projetoId, cancellationToken);
 
-        var parceiro = await parceiroRepository.GetByIdEntreOrganizacoesAsync(planejamento.ParceiroId, cancellationToken)
-            ?? throw new DomainException($"Parceiro com id '{planejamento.ParceiroId}' não encontrado.");
+        var alocacao = await planejamentoRepository.GetByIdAsync(alocacaoId, cancellationToken);
+        if (alocacao is null || alocacao.ProjetoId != projeto.Id)
+            throw new RecursoNaoEncontradoException("Alocação não encontrada neste projeto.");
 
-        planejamento.Atualizar(comando.QuantidadeHorasParceiro, comando.CustoHoraParceiroEspecifico, parceiro.CustoHora);
-        await planejamentoRepository.UpdateAsync(planejamento, cancellationToken);
-
-        return mapper.Map<PlanejamentoProjetoDto>(planejamento);
+        return (projeto, alocacao);
     }
 
-    public async Task<PlanejamentoProjetoDto> AtivarPlanejamentoAsync(Guid planejamentoId, CancellationToken cancellationToken = default)
+    private async Task<AlocacaoEquipeDto> ObterAlocacaoDtoAsync(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken)
     {
-        var planejamento = await ObterPlanejamentoDoTenantAsync(planejamentoId, cancellationToken);
+        var equipe = await planejamentoRepository.ListarEquipeAsync(projetoId, cancellationToken);
 
-        planejamento.Ativar();
-        await planejamentoRepository.UpdateAsync(planejamento, cancellationToken);
-
-        return mapper.Map<PlanejamentoProjetoDto>(planejamento);
+        return MontarDto(equipe.FirstOrDefault(a => a.Id == alocacaoId)
+            ?? throw new RecursoNaoEncontradoException("Alocação não encontrada neste projeto."));
     }
 
-    public async Task<PlanejamentoProjetoDto> InativarPlanejamentoAsync(Guid planejamentoId, CancellationToken cancellationToken = default)
+    private static AlocacaoEquipeDto MontarDto(AlocacaoDaEquipe a) => new(
+        a.Id, a.ProjetoId, a.ParceiroId, a.Nome, a.Email, a.Funcao.ToString(), a.Perfil.ToString(), a.PossuiAcesso, a.MembroAtivo,
+        a.QuantidadeHorasParceiro, a.CustoHoraParceiro, a.CustoHoraParceiro is > 0 ? a.CustoHoraParceiro.Value : a.CustoHoraMembro,
+        a.CustoParceiroProjeto, a.HorasApontadas, a.Ativo);
+
+    private async Task GarantirCodigoDisponivelAsync(string codigoProjeto, Guid? projetoId, CancellationToken cancellationToken)
     {
-        var planejamento = await ObterPlanejamentoDoTenantAsync(planejamentoId, cancellationToken);
-
-        planejamento.Inativar();
-        await planejamentoRepository.UpdateAsync(planejamento, cancellationToken);
-
-        return mapper.Map<PlanejamentoProjetoDto>(planejamento);
-    }
-
-    public async Task<IReadOnlyList<PlanejamentoProjetoDto>> ListPlanejamentosAsync(Guid projetoId, CancellationToken cancellationToken = default)
-    {
-        await ObterProjetoDoTenantAsync(projetoId, cancellationToken);
-
-        var planejamentos = await planejamentoRepository.GetByProjetoIdAsync(projetoId, cancellationToken);
-        return mapper.Map<IReadOnlyList<PlanejamentoProjetoDto>>(planejamentos);
+        if (await projetoRepository.ExisteComCodigoAsync(codigoProjeto, projetoId, cancellationToken))
+            throw new DomainException("Já existe um projeto com este código nesta organização.");
     }
 
     private async Task<Projeto> ObterProjetoDoTenantAsync(Guid id, CancellationToken cancellationToken)
     {
         var projeto = await projetoRepository.GetByIdAsync(id, cancellationToken)
-            ?? throw new DomainException($"Projeto com id '{id}' não encontrado.");
+            ?? throw new RecursoNaoEncontradoException("Projeto não encontrado.");
 
         tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
 
         return projeto;
     }
 
-    private async Task<PlanejamentoProjeto> ObterPlanejamentoDoTenantAsync(Guid id, CancellationToken cancellationToken)
-    {
-        var planejamento = await planejamentoRepository.GetByIdAsync(id, cancellationToken)
-            ?? throw new DomainException($"Planejamento com id '{id}' não encontrado.");
-
-        tenantContext.GarantirAcessoAOrganizacao(planejamento.OrganizacaoId);
-
-        return planejamento;
-    }
-
     private async Task<Conta> ObterContaDoTenantAsync(Guid contaId, CancellationToken cancellationToken)
     {
         var conta = await contaRepository.GetByIdAsync(contaId, cancellationToken)
-            ?? throw new DomainException($"Conta com id '{contaId}' não encontrada.");
+            ?? throw new DomainException("Conta não encontrada.");
 
         tenantContext.GarantirAcessoAOrganizacao(conta.OrganizacaoId);
 
         return conta;
     }
 
-    private async Task<Parceiro> ObterGerenteValidoAsync(Guid gerenteResponsavelId, CancellationToken cancellationToken)
+    private async Task<Parceiro> ObterGerenteValidoAsync(Guid gerenteResponsavelId, Guid organizacaoIdDoProjeto, CancellationToken cancellationToken)
     {
         var gerente = await parceiroRepository.GetByIdAsync(gerenteResponsavelId, cancellationToken)
-            ?? throw new DomainException($"Parceiro (gerente) com id '{gerenteResponsavelId}' não encontrado.");
+            ?? throw new DomainException("Gerente responsável não encontrado nesta organização.");
+
+        if (gerente.OrganizacaoId != organizacaoIdDoProjeto)
+            throw new DomainException("O gerente responsável deve pertencer à mesma organização do projeto.");
 
         if (!gerente.EhGerente)
-            throw new DomainException("O responsável pelo projeto deve ser um parceiro com função de Gerente de Projetos.");
+            throw new DomainException("O responsável pelo projeto deve ser um membro com função de Gerente de Projetos.");
 
         return gerente;
     }

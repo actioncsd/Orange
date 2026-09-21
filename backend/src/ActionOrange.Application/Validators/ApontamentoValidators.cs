@@ -3,11 +3,10 @@ using FluentValidation;
 
 namespace ActionOrange.Application.Validators;
 
-public class CriarApontamentoCommandValidator : AbstractValidator<CriarApontamentoCommand>
+public class RegistrarMeuApontamentoCommandValidator : AbstractValidator<RegistrarMeuApontamentoCommand>
 {
-    public CriarApontamentoCommandValidator()
+    public RegistrarMeuApontamentoCommandValidator()
     {
-        RuleFor(x => x.ParceiroId).NotEmpty().WithMessage("Parceiro é obrigatório.");
         RuleFor(x => x.ProjetoId).NotEmpty().WithMessage("Projeto é obrigatório.");
         RuleFor(x => x.DescricaoAtividade).NotEmpty().MaximumLength(50);
         RuleFor(x => x.HorasAlocadas).GreaterThan(0).WithMessage("Horas alocadas devem ser maiores que zero.")

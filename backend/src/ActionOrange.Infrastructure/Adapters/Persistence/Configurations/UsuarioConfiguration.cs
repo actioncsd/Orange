@@ -12,8 +12,6 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
         builder.ToTable("usuarios");
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.OrganizacaoId).IsRequired();
-        builder.Property(x => x.ParceiroId);
         builder.Property(x => x.Nome).HasMaxLength(60).IsRequired();
 
         builder.Property(x => x.Email)
@@ -22,12 +20,18 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
             .HasMaxLength(Email.TamanhoMaximo)
             .IsRequired();
 
-        builder.Property(x => x.SenhaHash).HasColumnName("senha_hash").HasMaxLength(200).IsRequired();
+        builder.Property(x => x.Cpf)
+            .HasConversion(cpf => cpf!.Value, value => Cpf.Create(value))
+            .HasColumnName("cpf")
+            .HasMaxLength(14);
 
-        builder.Property(x => x.Perfil).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.SenhaHash).HasColumnName("senha_hash").HasMaxLength(200).IsRequired();
+        builder.Property(x => x.EhAdminPlataforma).IsRequired();
+        builder.Property(x => x.UltimaOrganizacaoId);
+        builder.Property(x => x.SecurityStamp).IsRequired();
         builder.Property(x => x.Ativo).IsRequired();
 
         builder.HasIndex(x => x.Email).IsUnique();
-        builder.HasIndex(x => x.OrganizacaoId);
+        builder.HasIndex(x => x.Cpf).IsUnique().HasFilter("cpf IS NOT NULL");
     }
 }

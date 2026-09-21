@@ -7,7 +7,7 @@ namespace ActionOrange.Api.Tests;
 public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
     [Fact]
-    public async Task Login_WithValidCredentials_ShouldReturnToken()
+    public async Task Login_WithValidCredentials_ShouldReturnOk()
     {
         var client = factory.CreateClient();
         var (_, _, email, senha) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
@@ -29,67 +29,73 @@ public class AuthControllerTests(CustomWebApplicationFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task RegistrarAdministrador_QuandoOrganizacaoJaTemUsuario_ShouldReturnBadRequest()
+    public async Task Cadastro_ComDadosValidos_ShouldCriarOrganizacaoEAdministradorQueConsegueEntrar()
     {
         var client = factory.CreateClient();
-        var (organizacaoId, _, _, _) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
+        var email = TestAuthHelper.ProximoEmail();
 
-        var response = await client.PostAsJsonAsync("/api/auth/registrar-administrador", new
-        {
-            organizacaoId,
-            nome = "Outro Admin",
-            email = TestAuthHelper.ProximoEmail(),
-            senha = "SenhaForte123",
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(emailAdministrador: email));
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { email, senha = "SenhaForte123" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cadastro_ComEmailDeAdministradorJaCadastrado_ShouldReturnBadRequest()
+    {
+        var client = factory.CreateClient();
+        var (_, _, email, _) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
+
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(emailAdministrador: email));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
-    public async Task LoginProtectedEndpoint_WithTokenFromDifferentRole_ShouldRespectAuthorization()
+    public async Task Cadastro_ComCnpjJaCadastrado_ShouldReturnBadRequest()
     {
         var client = factory.CreateClient();
-        var (organizacaoId, _, email, senha) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(client);
-        var token = await TestAuthHelper.LoginAsync(client, email, senha);
-        TestAuthHelper.AutenticarComo(client, token);
+        var cnpj = TestAuthHelper.ProximoCnpj();
+        await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(cnpj: cnpj));
 
-        var parceiroResponse = await client.PostAsJsonAsync("/api/parceiros", new
-        {
-            organizacaoId,
-            nome = "Colaborador Um",
-            cpf = TestAuthHelper.ProximoCpf(),
-            tipoContrato = 1,
-            funcao = 4,
-            custoHora = 40,
-        });
-        var parceiro = await parceiroResponse.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        var parceiroId = parceiro.GetProperty("id").GetGuid();
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(cnpj: cnpj));
 
-        var colaboradorEmail = TestAuthHelper.ProximoEmail();
-        var usuarioResponse = await client.PostAsJsonAsync("/api/usuarios", new
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegistrarAdministrador_EndpointRemovido_ShouldNotAllowTomarOrganizacao()
+    {
+        var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/registrar-administrador", new
         {
-            organizacaoId,
-            parceiroId,
-            nome = "Colaborador Um",
-            email = colaboradorEmail,
+            organizacaoId = Guid.NewGuid(),
+            nome = "Invasor",
+            email = TestAuthHelper.ProximoEmail(),
             senha = "SenhaForte123",
-            perfil = 3,
         });
-        Assert.Equal(HttpStatusCode.Created, usuarioResponse.StatusCode);
 
-        var colaboradorToken = await TestAuthHelper.LoginAsync(client, colaboradorEmail, "SenhaForte123");
-        TestAuthHelper.AutenticarComo(client, colaboradorToken);
+        Assert.False(response.IsSuccessStatusCode);
+    }
 
-        var tentativaCriarParceiro = await client.PostAsJsonAsync("/api/parceiros", new
+    [Fact]
+    public async Task LoginProtectedEndpoint_WithSessionFromDifferentRole_ShouldRespectAuthorization()
+    {
+        var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var colaborador = await TestAuthHelper.CriarMembroAsync(factory, admin);
+
+        var tentativaAlterarEquipe = await colaborador.Cliente.PutAsJsonAsync($"/api/equipe/{colaborador.ParceiroId}", new
         {
-            organizacaoId,
-            nome = "Outro",
-            cpf = TestAuthHelper.ProximoCpf(),
-            tipoContrato = 1,
-            funcao = 4,
-            custoHora = 40,
+            perfil = "Administrador",
+            funcao = "Desenvolvedor",
+            tipoContrato = "CltPj8Horas",
+            custoHora = 999,
         });
+        var tentativaCriarConta = await colaborador.Cliente.PostAsJsonAsync("/api/contas", TestAuthHelper.ContaRequest());
 
-        Assert.Equal(HttpStatusCode.Forbidden, tentativaCriarParceiro.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, tentativaAlterarEquipe.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, tentativaCriarConta.StatusCode);
     }
 }

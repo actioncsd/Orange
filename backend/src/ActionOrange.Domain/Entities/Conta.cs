@@ -1,9 +1,10 @@
+using ActionOrange.Domain.Abstractions;
 using ActionOrange.Domain.Exceptions;
 using ActionOrange.Domain.ValueObjects;
 
 namespace ActionOrange.Domain.Entities;
 
-public class Conta
+public class Conta : ITenantEntity
 {
     public Guid Id { get; private set; }
     public Guid OrganizacaoId { get; private set; }

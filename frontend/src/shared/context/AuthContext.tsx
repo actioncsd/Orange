@@ -1,50 +1,90 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { authService } from '../services/authService';
-import { authStorage } from '../services/authStorage';
-import type { LoginResult, UsuarioAutenticado } from '../types/Auth';
+import { registrarAoPerderSessao } from '../services/api';
+import type { OrganizacaoDaSessao, Sessao, UsuarioAutenticado } from '../types/Auth';
 
 interface AuthContextValue {
   usuario: UsuarioAutenticado | null;
+  organizacoes: OrganizacaoDaSessao[];
+  ehAdminPlataforma: boolean;
   isAuthenticated: boolean;
+  /** Verdadeiro enquanto a sessão do cookie ainda está sendo consultada na inicialização. */
+  carregando: boolean;
   login: (email: string, senha: string) => Promise<void>;
-  autenticarComResultado: (resultado: LoginResult) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
+  trocarOrganizacao: (organizacaoId: string) => Promise<void>;
+  /** Relê a sessão do servidor (ex.: depois de um cadastro ou aceite de convite, que já abrem a sessão). */
+  recarregarSessao: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState<UsuarioAutenticado | null>(
-    () => authStorage.getUsuario(),
-  );
+  const [sessao, setSessao] = useState<Sessao | null>(null);
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    registrarAoPerderSessao(() => setSessao(null));
+    return () => registrarAoPerderSessao(null);
+  }, []);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    async function carregarSessao() {
+      try {
+        await authService.obterTokenCsrf();
+        const atual = await authService.obterSessao();
+        if (!cancelado) setSessao(atual);
+      } catch {
+        if (!cancelado) setSessao(null);
+      } finally {
+        if (!cancelado) setCarregando(false);
+      }
+    }
+
+    carregarSessao();
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   const login = useCallback(async (email: string, senha: string) => {
-    const resultado = await authService.login(email, senha);
-
-    authStorage.salvar(resultado.token, resultado.usuario);
-    setUsuario(resultado.usuario);
+    setSessao(await authService.login(email, senha));
   }, []);
 
-  const autenticarComResultado = useCallback((resultado: LoginResult) => {
-    authStorage.salvar(resultado.token, resultado.usuario);
-    setUsuario(resultado.usuario);
+  const logout = useCallback(async () => {
+    try {
+      await authService.logout();
+    } catch {
+      // Sessão já expirada no servidor: basta limpar o estado local.
+    } finally {
+      setSessao(null);
+    }
   }, []);
 
-  const logout = useCallback(() => {
-    authStorage.limpar();
-    setUsuario(null);
+  const trocarOrganizacao = useCallback(async (organizacaoId: string) => {
+    setSessao(await authService.trocarOrganizacao(organizacaoId));
+  }, []);
+
+  const recarregarSessao = useCallback(async () => {
+    setSessao(await authService.obterSessao());
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      usuario,
-      isAuthenticated: usuario !== null,
+      usuario: sessao?.usuario ?? null,
+      organizacoes: sessao?.organizacoes ?? [],
+      ehAdminPlataforma: sessao?.ehAdminPlataforma ?? false,
+      isAuthenticated: sessao !== null,
+      carregando,
       login,
-      autenticarComResultado,
       logout,
+      trocarOrganizacao,
+      recarregarSessao,
     }),
-    [usuario, login, autenticarComResultado, logout],
+    [sessao, carregando, login, logout, trocarOrganizacao, recarregarSessao],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -8,13 +8,17 @@ interface FiltroToolbarProps {
   onBuscaChange: (valor: string) => void;
   status: FiltroStatus;
   onStatusChange: (valor: FiltroStatus) => void;
-  onNovo: () => void;
-  novoLabel: string;
+  /** Sem ação principal (ex.: perfil que só consulta), o botão não aparece. */
+  onNovo?: () => void;
+  novoLabel?: string;
   buscaPlaceholder?: string;
+  rotulosStatus?: Record<FiltroStatus, string>;
 }
 
+const ROTULOS_PADRAO: Record<FiltroStatus, string> = { ativos: 'Ativos', inativos: 'Inativos', todos: 'Todos' };
+
 export function FiltroToolbar({
-  busca, onBuscaChange, status, onStatusChange, onNovo, novoLabel, buscaPlaceholder = 'Buscar...',
+  busca, onBuscaChange, status, onStatusChange, onNovo, novoLabel, buscaPlaceholder = 'Buscar...', rotulosStatus = ROTULOS_PADRAO,
 }: FiltroToolbarProps) {
   return (
     <div className="d-flex flex-wrap align-items-end gap-2 mb-3">
@@ -42,15 +46,17 @@ export function FiltroToolbar({
           value={status}
           onChange={(e) => onStatusChange(e.target.value as FiltroStatus)}
         >
-          <option value="ativos">Ativos</option>
-          <option value="inativos">Inativos</option>
-          <option value="todos">Todos</option>
+          <option value="ativos">{rotulosStatus.ativos}</option>
+          <option value="inativos">{rotulosStatus.inativos}</option>
+          <option value="todos">{rotulosStatus.todos}</option>
         </select>
       </div>
 
-      <Button type="button" onClick={onNovo} className="d-flex align-items-center gap-2">
-        <FiPlus aria-hidden="true" /> {novoLabel}
-      </Button>
+      {onNovo && (
+        <Button type="button" onClick={onNovo} className="d-flex align-items-center gap-2">
+          <FiPlus aria-hidden="true" /> {novoLabel}
+        </Button>
+      )}
     </div>
   );
 }

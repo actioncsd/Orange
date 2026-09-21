@@ -48,7 +48,8 @@ public class ContaConfiguration : IEntityTypeConfiguration<Conta>
 
         builder.Property(x => x.Ativo).IsRequired();
 
-        builder.HasIndex(x => x.Cnpj).IsUnique();
+        // Organizações diferentes podem atender o mesmo cliente: o CNPJ só é único dentro de cada organização.
+        builder.HasIndex(x => new { x.OrganizacaoId, x.Cnpj }).IsUnique();
         builder.HasIndex(x => x.OrganizacaoId);
     }
 }

@@ -47,13 +47,31 @@ public class LoginCommandValidator : AbstractValidator<LoginCommand>
     }
 }
 
-public class RegistrarPrimeiroAdministradorCommandValidator : AbstractValidator<RegistrarPrimeiroAdministradorCommand>
+public class TrocarOrganizacaoCommandValidator : AbstractValidator<TrocarOrganizacaoCommand>
 {
-    public RegistrarPrimeiroAdministradorCommandValidator()
+    public TrocarOrganizacaoCommandValidator()
     {
         RuleFor(x => x.OrganizacaoId).NotEmpty().WithMessage("Organização é obrigatória.");
-        RuleFor(x => x.Nome).NotEmpty().MaximumLength(60);
+    }
+}
+
+public class CadastrarOrganizacaoCommandValidator : AbstractValidator<CadastrarOrganizacaoCommand>
+{
+    public CadastrarOrganizacaoCommandValidator()
+    {
+        RuleFor(x => x.Cnpj).Cnpj();
+        RuleFor(x => x.Nome).NotEmpty().MaximumLength(40);
+        RuleFor(x => x.RazaoSocial).NotEmpty().MaximumLength(40);
+        RuleFor(x => x.Endereco).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.Bairro).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Cidade).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Cep).Cep();
+        RuleFor(x => x.Uf).Uf();
         RuleFor(x => x.Email).Email();
+        RuleFor(x => x.Telefone).Telefone();
+        RuleFor(x => x.PercentualImposto).InclusiveBetween(0, 100).WithMessage("Percentual de imposto deve estar entre 0 e 100.");
+        RuleFor(x => x.NomeAdministrador).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.EmailAdministrador).Email();
         RuleFor(x => x.Senha).Senha();
     }
 }

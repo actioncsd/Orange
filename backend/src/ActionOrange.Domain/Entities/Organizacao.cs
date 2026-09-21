@@ -16,6 +16,7 @@ public class Organizacao
     public Email Email { get; private set; } = null!;
     public Telefone Telefone { get; private set; } = null!;
     public decimal PercentualImposto { get; private set; }
+    public bool Ativo { get; private set; } = true;
 
     private Organizacao() { }
 
@@ -52,6 +53,11 @@ public class Organizacao
         PercentualImposto = percentualImposto;
     }
 
-    public static Organizacao Restore(Guid id, Cnpj cnpj, EnderecoContato dados, decimal percentualImposto)
-        => new(id, cnpj, dados, percentualImposto);
+    public static Organizacao Restore(Guid id, Cnpj cnpj, EnderecoContato dados, decimal percentualImposto, bool ativo = true)
+        => new(id, cnpj, dados, percentualImposto) { Ativo = ativo };
+
+    /// <summary>Suspende o acesso de todos os membros à organização (gestão da plataforma).</summary>
+    public void Suspender() => Ativo = false;
+
+    public void Reativar() => Ativo = true;
 }

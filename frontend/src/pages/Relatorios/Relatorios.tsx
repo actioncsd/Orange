@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { FiltroPeriodo } from '../../shared/components/FiltroPeriodo/FiltroPeriodo';
-import type { FiltroPeriodoValues } from '../../shared/components/FiltroPeriodo/FiltroPeriodo';
+import type { ConsultorDoFiltro, FiltroPeriodoValues, ProjetoDoFiltro } from '../../shared/components/FiltroPeriodo/FiltroPeriodo';
 import { Spinner } from '../../shared/components/Spinner/Spinner';
 import { relatoriosService } from '../../shared/services/relatoriosService';
 import { projetosService } from '../../shared/services/projetosService';
-import { parceirosService } from '../../shared/services/parceirosService';
-import type { Projeto } from '../../shared/types/Projeto';
-import type { Parceiro } from '../../shared/types/Parceiro';
+import { equipeService } from '../../shared/services/equipeService';
+import { minhaAreaService } from '../../shared/services/minhaAreaService';
 import type { RelatorioParceiro, RelatorioProjeto } from '../../shared/types/Relatorio';
 import { formatarHoras, formatarMoeda } from '../../shared/utils/formatters';
 import { useAuth } from '../../shared/context/AuthContext';
@@ -22,10 +21,11 @@ function dataMenos(dias: number): string {
 export function Relatorios() {
   const { usuario } = useAuth();
   const { mostrarErro } = useToast();
-  const ehAdmin = usuario?.perfil === 'AdminGeral' || usuario?.perfil === 'Administrador';
+  const ehAdmin = usuario?.perfil === 'Administrador';
+  const organizacaoId = usuario?.organizacaoId;
 
-  const [projetos, setProjetos] = useState<Projeto[]>([]);
-  const [parceiros, setParceiros] = useState<Parceiro[]>([]);
+  const [projetos, setProjetos] = useState<ProjetoDoFiltro[]>([]);
+  const [parceiros, setParceiros] = useState<ConsultorDoFiltro[]>([]);
   const [filtro, setFiltro] = useState<FiltroPeriodoValues>({
     dataInicio: dataMenos(29),
     dataFim: hoje(),
@@ -40,11 +40,11 @@ export function Relatorios() {
   useEffect(() => {
     if (ehAdmin) {
       projetosService.search({}).then(setProjetos).catch(() => setProjetos([]));
-      parceirosService.search({}).then(setParceiros).catch(() => setParceiros([]));
-    } else if (usuario?.parceiroId) {
-      parceirosService.listProjetosVinculados(usuario.parceiroId).then(setProjetos).catch(() => setProjetos([]));
+      equipeService.listar().then(setParceiros).catch(() => setParceiros([]));
+    } else if (organizacaoId) {
+      minhaAreaService.listarProjetosDaOrganizacao(organizacaoId).then(setProjetos).catch(() => setProjetos([]));
     }
-  }, [ehAdmin, usuario?.parceiroId]);
+  }, [ehAdmin, organizacaoId]);
 
   useEffect(() => {
     let ativo = true;
