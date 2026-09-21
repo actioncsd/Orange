@@ -10,19 +10,36 @@ using AutoMapper;
 
 namespace ActionOrange.Application.Services;
 
-public class OrganizacaoService(IOrganizacaoRepository repository, ITenantContext tenantContext, IMapper mapper) : IOrganizacaoService
+public class OrganizacaoService(
+    IOrganizacaoRepository repository,
+    IUsuarioRepository usuarioRepository,
+    IParceiroRepository parceiroRepository,
+    IUnitOfWork unitOfWork,
+    ITenantContext tenantContext,
+    IMapper mapper) : IOrganizacaoService
 {
+    /// <summary>Qualquer usuário autenticado pode criar uma organização; quem cria entra nela como Administrador.</summary>
     public async Task<OrganizacaoDto> CreateAsync(CriarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
     {
+        var usuario = await usuarioRepository.GetByIdAsync(tenantContext.UsuarioId ?? Guid.Empty, cancellationToken)
+            ?? throw new DomainException("Usuário não encontrado.");
+
+        if (await repository.ExisteComCnpjAsync(comando.Cnpj, cancellationToken))
+            throw new DomainException("Já existe uma organização cadastrada com este CNPJ.");
+
         var organizacao = mapper.Map<Organizacao>(comando);
+        var administrador = Parceiro.CriarAdministradorDaOrganizacao(organizacao.Id, usuario);
 
         await repository.AddAsync(organizacao, cancellationToken);
+        await parceiroRepository.AddAsync(administrador, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<OrganizacaoDto>(organizacao);
     }
 
     public async Task<OrganizacaoDto> UpdateAsync(Guid id, AtualizarOrganizacaoCommand comando, CancellationToken cancellationToken = default)
     {
+        // Só a própria organização ativa. O backoffice da plataforma não edita cadastros: apenas suspende e reativa.
         tenantContext.GarantirAcessoAOrganizacao(id);
 
         var organizacao = await repository.GetByIdAsync(id, cancellationToken)
@@ -35,14 +52,9 @@ public class OrganizacaoService(IOrganizacaoRepository repository, ITenantContex
         organizacao.Update(dados, comando.PercentualImposto);
 
         await repository.UpdateAsync(organizacao, cancellationToken);
+        await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<OrganizacaoDto>(organizacao);
-    }
-
-    public async Task<IReadOnlyList<OrganizacaoDto>> ListAsync(CancellationToken cancellationToken = default)
-    {
-        var organizacoes = await repository.GetAllAsync(cancellationToken);
-        return mapper.Map<IReadOnlyList<OrganizacaoDto>>(organizacoes);
     }
 
     public async Task<OrganizacaoDto> GetAtualAsync(CancellationToken cancellationToken = default)

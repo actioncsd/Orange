@@ -1,29 +1,45 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ProjetosList } from './ProjetosList';
+import type { Projeto } from '../../../../shared/types/Projeto';
+
+const projeto: Projeto = {
+  id: 'proj1', contaId: 'c1', codigoProjeto: 'P001', nome: 'Projeto X', descricao: '',
+  gerenteResponsavelId: 'g1', organizacaoId: 'o1', tipoProjeto: 'Ams',
+  custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
+};
+
+function renderizar(props: Partial<Parameters<typeof ProjetosList>[0]> = {}) {
+  return render(
+    <MemoryRouter>
+      <ProjetosList projetos={[projeto]} {...props} />
+    </MemoryRouter>,
+  );
+}
 
 describe('ProjetosList', () => {
   it('should show empty message when there are no projetos', () => {
-    render(<ProjetosList projetos={[]} onEditar={vi.fn()} onAtivar={vi.fn()} onInativar={vi.fn()} />);
+    renderizar({ projetos: [] });
 
     expect(screen.getByText('Nenhum projeto encontrado.')).toBeInTheDocument();
   });
 
-  it('should render projetos', () => {
-    render(
-      <ProjetosList
-        projetos={[{
-          id: 'proj1', contaId: 'c1', codigoProjeto: 'P001', nome: 'Projeto X', descricao: '',
-          gerenteResponsavelId: 'g1', organizacaoId: 'o1', tipoProjeto: 'Ams',
-          custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
-        }]}
-        onEditar={vi.fn()}
-        onAtivar={vi.fn()}
-        onInativar={vi.fn()}
-      />,
-    );
+  it('should let the administrator edit and toggle the project and open its team', () => {
+    renderizar({ podeEditarCadastro: true, onEditar: vi.fn(), onAlternarStatus: vi.fn() });
 
     expect(screen.getByText('P001')).toBeInTheDocument();
-    expect(screen.getByText('Projeto X')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Equipe de Projeto X' })).toHaveAttribute('href', '/projetos/proj1');
+    expect(screen.getByRole('button', { name: 'Editar Projeto X' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Inativar Projeto X' })).toBeInTheDocument();
+  });
+
+  it('should only open the team for a manager, without editing the project', () => {
+    renderizar();
+
+    expect(screen.getByRole('link', { name: 'Equipe de Projeto X' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar Projeto X' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByText('Ativo')).toBeInTheDocument();
   });
 });

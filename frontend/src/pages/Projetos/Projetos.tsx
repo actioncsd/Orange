@@ -4,28 +4,28 @@ import { ProjetosList } from './components/ProjetosList/ProjetosList';
 import { projetosService } from '../../shared/services/projetosService';
 import type { CreateProjetoInput } from '../../shared/services/projetosService';
 import { contasService } from '../../shared/services/contasService';
-import { parceirosService } from '../../shared/services/parceirosService';
-import { organizacoesService } from '../../shared/services/organizacoesService';
+import { equipeService } from '../../shared/services/equipeService';
 import type { Projeto } from '../../shared/types/Projeto';
 import type { Conta } from '../../shared/types/Conta';
-import type { Parceiro } from '../../shared/types/Parceiro';
+import type { MembroEquipe } from '../../shared/types/Equipe';
 import { FiltroToolbar } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import type { FiltroStatus } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog/ConfirmDialog';
 import { Spinner } from '../../shared/components/Spinner/Spinner';
 import { statusParaAtivo } from '../../shared/utils/filtroStatus';
+import { mensagemDeErro } from '../../shared/utils/erroApi';
 import { useDebouncedValue } from '../../shared/hooks/useDebouncedValue';
 import { useToast } from '../../shared/context/ToastContext';
 import { useAuth } from '../../shared/context/AuthContext';
 
+/** Administrador cadastra e mantém os projetos; o Gestor vê os projetos que gerencia e abre a equipe de cada um. */
 export function Projetos() {
   const { usuario } = useAuth();
-  const ehAdminGeral = usuario?.perfil === 'AdminGeral';
+  const ehAdministrador = usuario?.perfil === 'Administrador';
   const { mostrarSucesso, mostrarErro } = useToast();
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [contas, setContas] = useState<Conta[]>([]);
-  const [gerentes, setGerentes] = useState<Parceiro[]>([]);
-  const [organizacoes, setOrganizacoes] = useState<Record<string, string> | undefined>(undefined);
+  const [gerentes, setGerentes] = useState<MembroEquipe[]>([]);
   const [busca, setBusca] = useState('');
   const [status, setStatus] = useState<FiltroStatus>('ativos');
   const buscaDebounced = useDebouncedValue(busca);
@@ -52,18 +52,13 @@ export function Projetos() {
   }, [carregar]);
 
   useEffect(() => {
-    contasService.search({ ativo: true }).then(setContas).catch(() => setContas([]));
-    parceirosService.search({ ativo: true })
-      .then((lista) => setGerentes(lista.filter((p) => p.funcao === 'GerenteDeProjetos')))
-      .catch(() => setGerentes([]));
-  }, []);
+    if (!ehAdministrador) return;
 
-  useEffect(() => {
-    if (!ehAdminGeral) return;
-    organizacoesService.list()
-      .then((lista) => setOrganizacoes(Object.fromEntries(lista.map((org) => [org.id, org.nome]))))
-      .catch(() => setOrganizacoes({}));
-  }, [ehAdminGeral]);
+    contasService.search({ ativo: true }).then(setContas).catch(() => setContas([]));
+    equipeService.listar({ ativo: true })
+      .then((lista) => setGerentes(lista.filter((membro) => membro.funcao === 'GerenteDeProjetos')))
+      .catch(() => setGerentes([]));
+  }, [ehAdministrador]);
 
   function abrirNovo() {
     setProjetoEmEdicao(null);
@@ -92,8 +87,8 @@ export function Projetos() {
       }
       fecharForm();
       await carregar();
-    } catch {
-      mostrarErro('Não foi possível salvar o projeto. Verifique os dados informados.');
+    } catch (erro) {
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível salvar o projeto. Verifique os dados informados.'));
     } finally {
       setSalvando(false);
     }
@@ -139,12 +134,15 @@ export function Projetos() {
   return (
     <>
       <div className="card p-3 p-md-4 border-0 shadow-sm">
+        {!ehAdministrador && (
+          <p className="text-muted small mb-3">Projetos em que você é o gerente responsável. Abra um projeto para gerenciar a equipe.</p>
+        )}
         <FiltroToolbar
           busca={busca}
           onBuscaChange={setBusca}
           status={status}
           onStatusChange={setStatus}
-          onNovo={abrirNovo}
+          onNovo={ehAdministrador ? abrirNovo : undefined}
           novoLabel="Novo Projeto"
           buscaPlaceholder="Buscar por nome ou código..."
         />
@@ -152,10 +150,9 @@ export function Projetos() {
           ? <Spinner bloco rotulo="Carregando projetos..." />
           : <ProjetosList
               projetos={projetos}
-              organizacoes={organizacoes}
+              podeEditarCadastro={ehAdministrador}
               onEditar={abrirEdicao}
-              onAtivar={setProjetoParaAlternar}
-              onInativar={setProjetoParaAlternar}
+              onAlternarStatus={setProjetoParaAlternar}
             />}
       </div>
 

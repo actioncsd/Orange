@@ -8,24 +8,11 @@ namespace ActionOrange.Api.Tests;
 public class ValidacaoTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>
 {
     [Fact]
-    public async Task CriarOrganizacao_ComCnpjInvalido_ShouldReturnValidationProblem()
+    public async Task CadastrarOrganizacao_ComCnpjInvalido_ShouldReturnValidationProblem()
     {
         var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = "00000000000000",
-            nome = "Action",
-            razaoSocial = "Action Ltda",
-            endereco = "Rua X",
-            bairro = "Centro",
-            cidade = "Sao Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "contato@action.com",
-            telefone = "11987654321",
-            percentualImposto = 10,
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(cnpj: "00000000000000"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -34,24 +21,11 @@ public class ValidacaoTests(CustomWebApplicationFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task CriarOrganizacao_ComEmailSemDominio_ShouldReturnValidationProblem()
+    public async Task CadastrarOrganizacao_ComEmailSemDominio_ShouldReturnValidationProblem()
     {
         var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = TestAuthHelper.ProximoCnpj(),
-            nome = "Action",
-            razaoSocial = "Action Ltda",
-            endereco = "Rua X",
-            bairro = "Centro",
-            cidade = "Sao Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "invalido",
-            telefone = "11987654321",
-            percentualImposto = 10,
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", TestAuthHelper.CadastroRequest(emailOrganizacao: "invalido"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -60,17 +34,16 @@ public class ValidacaoTests(CustomWebApplicationFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task CriarParceiro_ComCpfInvalido_ShouldReturnValidationProblem()
+    public async Task AceitarConvite_ComCpfInvalido_ShouldReturnValidationProblem()
     {
-        var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/parceiros", new
+        var response = await client.PostAsJsonAsync($"/api/convites/{new string('a', 64)}/aceitar-nova-conta", new
         {
             nome = "Fulano",
             cpf = "11111111111",
-            tipoContrato = 1,
-            funcao = 4,
-            custoHora = 50,
+            senha = TestAuthHelper.Senha,
+            confirmarSenha = TestAuthHelper.Senha,
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -80,13 +53,31 @@ public class ValidacaoTests(CustomWebApplicationFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task CriarApontamento_ComHorasAcimaDe24_ShouldReturnValidationProblem()
+    public async Task AtualizarMembro_ComCustoNegativo_ShouldReturnValidationProblem()
     {
         var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
 
-        var response = await client.PostAsJsonAsync("/api/apontamentos", new
+        var response = await client.PutAsJsonAsync($"/api/equipe/{Guid.NewGuid()}", new
         {
-            parceiroId = Guid.NewGuid(),
+            perfil = "Colaborador",
+            funcao = "Desenvolvedor",
+            tipoContrato = "CltPj8Horas",
+            custoHora = -1,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problema = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(problema.GetProperty("errors").TryGetProperty("CustoHora", out _));
+    }
+
+    [Fact]
+    public async Task Apontar_ComHorasAcimaDe24_ShouldReturnValidationProblem()
+    {
+        var (client, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+
+        var response = await client.PostAsJsonAsync("/api/me/apontamentos", new
+        {
             dataApontamento = DateOnly.FromDateTime(DateTime.UtcNow),
             projetoId = Guid.NewGuid(),
             descricaoAtividade = "Atividade",

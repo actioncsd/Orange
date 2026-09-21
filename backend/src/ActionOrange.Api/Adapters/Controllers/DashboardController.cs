@@ -1,4 +1,5 @@
 using ActionOrange.Api.Adapters.Controllers.Requests;
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,8 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/dashboard")]
-[Authorize(Roles = "AdminGeral,Administrador,Gestor,Colaborador")]
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
+[Authorize(Roles = Perfis.Todos)]
 public class DashboardController(IDashboardService dashboardService) : ControllerBase
 {
     [HttpGet]

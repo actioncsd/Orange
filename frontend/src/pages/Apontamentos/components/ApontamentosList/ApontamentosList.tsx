@@ -1,19 +1,12 @@
-import type { ApontamentoProjeto } from '../../../../shared/types/Apontamento';
-import type { Projeto } from '../../../../shared/types/Projeto';
+import type { MeuApontamento } from '../../../../shared/types/MinhaArea';
 
 interface ApontamentosListProps {
-  apontamentos: ApontamentoProjeto[];
-  projetos: Projeto[];
+  apontamentos: MeuApontamento[];
 }
 
-export function ApontamentosList({ apontamentos, projetos }: ApontamentosListProps) {
+export function ApontamentosList({ apontamentos }: ApontamentosListProps) {
   if (apontamentos.length === 0) {
     return <p className="text-muted text-center py-4 mb-0">Nenhum apontamento para esta data.</p>;
-  }
-
-  function nomeProjeto(projetoId: string) {
-    const projeto = projetos.find((p) => p.id === projetoId);
-    return projeto ? `${projeto.codigoProjeto} - ${projeto.nome}` : projetoId;
   }
 
   return (
@@ -21,6 +14,7 @@ export function ApontamentosList({ apontamentos, projetos }: ApontamentosListPro
       <table className="table table-hover align-middle mb-0">
         <thead>
           <tr>
+            <th>Organização</th>
             <th>Projeto</th>
             <th>Atividade</th>
             <th>Horas</th>
@@ -29,7 +23,8 @@ export function ApontamentosList({ apontamentos, projetos }: ApontamentosListPro
         <tbody>
           {apontamentos.map((apontamento) => (
             <tr key={apontamento.id}>
-              <td>{nomeProjeto(apontamento.projetoId)}</td>
+              <td>{apontamento.organizacaoNome}</td>
+              <td>{apontamento.codigoProjeto} - {apontamento.projetoNome}</td>
               <td>{apontamento.descricaoAtividade}</td>
               <td>{apontamento.horasAlocadas}</td>
             </tr>

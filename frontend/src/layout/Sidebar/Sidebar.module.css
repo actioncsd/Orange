@@ -29,6 +29,15 @@
   color: #fff;
 }
 
+.secao {
+  color: var(--ao-sidebar-text);
+  opacity: 0.6;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .perfilBadge {
   background: var(--ao-sidebar-hover);
   color: var(--ao-sidebar-text);

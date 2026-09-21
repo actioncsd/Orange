@@ -1,0 +1,102 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProjetoDetalhe } from './ProjetoDetalhe';
+import { projetosService } from '../../shared/services/projetosService';
+import { convitesService } from '../../shared/services/convitesService';
+import { useAuth } from '../../shared/context/AuthContext';
+import { ToastProvider } from '../../shared/context/ToastContext';
+import type { Perfil } from '../../shared/types/Auth';
+import type { AlocacaoEquipe } from '../../shared/types/Equipe';
+import type { ProjetoDetalhe as ProjetoDetalheType } from '../../shared/types/Projeto';
+
+vi.mock('../../shared/services/projetosService');
+vi.mock('../../shared/services/convitesService');
+vi.mock('../../shared/context/AuthContext');
+
+const projeto: ProjetoDetalheType = {
+  id: 'proj1', codigoProjeto: 'P001', nome: 'Portal', descricao: '', tipoProjeto: 'Ams', contaId: 'c1', contaNome: 'Cliente X',
+  gerenteResponsavelId: 'g1', gerenteNome: 'Gestora', custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 200,
+  margemPlanejada: 800, ativo: true, podeEditarCadastro: false,
+};
+
+const alocacao: AlocacaoEquipe = {
+  id: 'a1', projetoId: 'proj1', parceiroId: 'p1', nome: 'Ana Souza', email: 'ana@action.com', funcao: 'Desenvolvedor', perfil: 'Colaborador',
+  possuiAcesso: true, membroAtivo: true, quantidadeHorasParceiro: 40, custoHoraParceiro: null, custoHoraEfetivo: 50,
+  custoParceiroProjeto: 2000, horasApontadas: 10, ativo: true,
+};
+
+function mockPerfil(perfil: Perfil) {
+  vi.mocked(useAuth).mockReturnValue({
+    usuario: { id: 'u1', organizacaoId: 'o1', parceiroId: 'g1', nome: 'Gestora', email: 'g@action.com', perfil },
+    organizacoes: [], ehAdminPlataforma: false, isAuthenticated: true, carregando: false,
+    login: vi.fn(), logout: vi.fn(), trocarOrganizacao: vi.fn(), recarregarSessao: vi.fn(),
+  });
+}
+
+function renderizar() {
+  return render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={['/projetos/proj1']}>
+        <Routes>
+          <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+}
+
+describe('ProjetoDetalhe', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(projetosService.obter).mockResolvedValue(projeto);
+    vi.mocked(projetosService.listarEquipe).mockResolvedValue([alocacao]);
+    vi.mocked(convitesService.listar).mockResolvedValue([]);
+  });
+
+  it('should open on the team tab with hours consumption and the pending invites of the project', async () => {
+    mockPerfil('Gestor');
+
+    renderizar();
+
+    expect(await screen.findByRole('heading', { name: 'P001 — Portal' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Equipe' })).toHaveAttribute('aria-selected', 'true');
+    const linha = (await screen.findByText('Ana Souza')).closest('tr')!;
+    expect(within(linha).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+    expect(convitesService.listar).toHaveBeenCalledWith({ projetoId: 'proj1', apenasPendentes: true });
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Visão geral' }));
+    expect(screen.getByText('Custo planejado da equipe')).toBeInTheDocument();
+  });
+
+  it('should restrict a manager to invite collaborators to this project only', async () => {
+    mockPerfil('Gestor');
+    vi.mocked(convitesService.enviar).mockResolvedValue({ alocadoDiretamente: false, mensagem: 'Convite enviado.', convite: null });
+
+    renderizar();
+    await userEvent.click(await screen.findByRole('button', { name: /Convidar por e-mail/ }));
+
+    expect(screen.getByLabelText('Perfil de acesso')).toBeDisabled();
+    expect(screen.queryByLabelText('Projeto')).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('E-mail'), 'nova@empresa.com.br');
+    await userEvent.type(screen.getByLabelText('Custo hora (R$)'), '60');
+    await userEvent.type(screen.getByLabelText('Horas planejadas no projeto'), '30');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar convite' }));
+
+    expect(convitesService.enviar).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'nova@empresa.com.br', perfil: 'Colaborador', projetoId: 'proj1', horasPlanejadas: 30,
+    }));
+  });
+
+  it('should show the API message when the project is not accessible', async () => {
+    mockPerfil('Gestor');
+    vi.mocked(projetosService.obter).mockRejectedValue(new Error('403'));
+
+    renderizar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Projeto não encontrado.');
+    expect(screen.getByRole('link', { name: 'Voltar para Projetos' })).toBeInTheDocument();
+  });
+});

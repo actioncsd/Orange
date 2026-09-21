@@ -1,8 +1,8 @@
 using ActionOrange.Api.Adapters.Controllers.Requests;
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
-using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,128 +10,69 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/projetos")]
-[Authorize]
-public class ProjetosController(IProjetoService projetoService) : ControllerBase
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
+[Authorize(Roles = Perfis.AdministradorOuGestor)]
+public class ProjetosController(IProjetoService projetoService) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] ProjetosQuery query, CancellationToken cancellationToken)
         => Ok(await projetoService.SearchAsync(new BuscarProjetosQuery(query.ContaId, query.Busca, query.Ativo), cancellationToken));
 
+    [HttpGet("{id:guid}")]
+    public Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.ObterAsync(id, cancellationToken)));
+
     [HttpPost]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> Create([FromBody] CriarProjetoCommand comando, CancellationToken cancellationToken)
-    {
-        try
+    [Authorize(Roles = Perfis.Administrador)]
+    public Task<IActionResult> Create([FromBody] CriarProjetoCommand comando, CancellationToken cancellationToken)
+        => Executar(async () =>
         {
             var dto = await projetoService.CreateAsync(comando, cancellationToken);
-            return CreatedAtAction(nameof(GetAll), new { id = dto.Id }, dto);
-        }
-        catch (DomainException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-    }
+            return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
+        });
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] AtualizarProjetoCommand comando, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await projetoService.UpdateAsync(id, comando, cancellationToken));
-        }
-        catch (DomainException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-    }
+    [Authorize(Roles = Perfis.Administrador)]
+    public Task<IActionResult> Update(Guid id, [FromBody] AtualizarProjetoCommand comando, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.UpdateAsync(id, comando, cancellationToken)));
 
     [HttpPatch("{id:guid}/ativar")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> Ativar(Guid id, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await projetoService.AtivarAsync(id, cancellationToken));
-        }
-        catch (DomainException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
-    }
+    [Authorize(Roles = Perfis.Administrador)]
+    public Task<IActionResult> Ativar(Guid id, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.AtivarAsync(id, cancellationToken)));
 
     [HttpPatch("{id:guid}/inativar")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> Inativar(Guid id, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await projetoService.InativarAsync(id, cancellationToken));
-        }
-        catch (DomainException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
-    }
+    [Authorize(Roles = Perfis.Administrador)]
+    public Task<IActionResult> Inativar(Guid id, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.InativarAsync(id, cancellationToken)));
 
-    [HttpGet("{projetoId:guid}/planejamentos")]
-    public async Task<IActionResult> GetPlanejamentos(Guid projetoId, CancellationToken cancellationToken)
-        => Ok(await projetoService.ListPlanejamentosAsync(projetoId, cancellationToken));
+    // Equipe do projeto: o serviço confere se o Gestor é o gerente responsável.
+    [HttpGet("{projetoId:guid}/equipe")]
+    public Task<IActionResult> GetEquipe(Guid projetoId, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.ListarEquipeAsync(projetoId, cancellationToken)));
 
-    [HttpPost("{projetoId:guid}/planejamentos")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> CreatePlanejamento(Guid projetoId, [FromBody] CriarPlanejamentoCommand comando, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var dto = await projetoService.CreatePlanejamentoAsync(projetoId, comando, cancellationToken);
-            return CreatedAtAction(nameof(GetPlanejamentos), new { projetoId }, dto);
-        }
-        catch (DomainException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-    }
+    [HttpGet("{projetoId:guid}/equipe/disponiveis")]
+    public Task<IActionResult> GetDisponiveis(Guid projetoId, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.ListarDisponiveisParaEquipeAsync(projetoId, cancellationToken)));
 
-    [HttpPut("planejamentos/{planejamentoId:guid}")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> UpdatePlanejamento(Guid planejamentoId, [FromBody] AtualizarPlanejamentoCommand comando, CancellationToken cancellationToken)
-    {
-        try
+    [HttpPost("{projetoId:guid}/equipe")]
+    public Task<IActionResult> AdicionarNaEquipe(Guid projetoId, [FromBody] AdicionarNaEquipeCommand comando, CancellationToken cancellationToken)
+        => Executar(async () =>
         {
-            return Ok(await projetoService.UpdatePlanejamentoAsync(planejamentoId, comando, cancellationToken));
-        }
-        catch (DomainException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-    }
+            var dto = await projetoService.AdicionarNaEquipeAsync(projetoId, comando, cancellationToken);
+            return CreatedAtAction(nameof(GetEquipe), new { projetoId }, dto);
+        });
 
-    [HttpPatch("planejamentos/{planejamentoId:guid}/ativar")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> AtivarPlanejamento(Guid planejamentoId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await projetoService.AtivarPlanejamentoAsync(planejamentoId, cancellationToken));
-        }
-        catch (DomainException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
-    }
+    [HttpPut("{projetoId:guid}/equipe/{alocacaoId:guid}")]
+    public Task<IActionResult> AtualizarAlocacao(
+        Guid projetoId, Guid alocacaoId, [FromBody] AtualizarAlocacaoCommand comando, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.AtualizarAlocacaoAsync(projetoId, alocacaoId, comando, cancellationToken)));
 
-    [HttpPatch("planejamentos/{planejamentoId:guid}/inativar")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
-    public async Task<IActionResult> InativarPlanejamento(Guid planejamentoId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await projetoService.InativarPlanejamentoAsync(planejamentoId, cancellationToken));
-        }
-        catch (DomainException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
-    }
+    [HttpPatch("{projetoId:guid}/equipe/{alocacaoId:guid}/ativar")]
+    public Task<IActionResult> AtivarAlocacao(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.AtivarAlocacaoAsync(projetoId, alocacaoId, cancellationToken)));
+
+    [HttpPatch("{projetoId:guid}/equipe/{alocacaoId:guid}/inativar")]
+    public Task<IActionResult> InativarAlocacao(Guid projetoId, Guid alocacaoId, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await projetoService.InativarAlocacaoAsync(projetoId, alocacaoId, cancellationToken)));
 }

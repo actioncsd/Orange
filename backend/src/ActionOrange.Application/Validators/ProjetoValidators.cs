@@ -32,11 +32,20 @@ public class AtualizarProjetoCommandValidator : AbstractValidator<AtualizarProje
     }
 }
 
-public class CriarPlanejamentoCommandValidator : AbstractValidator<CriarPlanejamentoCommand>
+public class AdicionarNaEquipeCommandValidator : AbstractValidator<AdicionarNaEquipeCommand>
 {
-    public CriarPlanejamentoCommandValidator()
+    public AdicionarNaEquipeCommandValidator()
     {
-        RuleFor(x => x.ParceiroId).NotEmpty().WithMessage("Parceiro é obrigatório.");
+        RuleFor(x => x.ParceiroId).NotEmpty().WithMessage("Selecione quem será alocado.");
+        RuleFor(x => x.QuantidadeHorasParceiro).GreaterThan(0).WithMessage("Quantidade de horas deve ser maior que zero.");
+        RuleFor(x => x.CustoHoraParceiroEspecifico).GreaterThanOrEqualTo(0).When(x => x.CustoHoraParceiroEspecifico is not null);
+    }
+}
+
+public class AtualizarAlocacaoCommandValidator : AbstractValidator<AtualizarAlocacaoCommand>
+{
+    public AtualizarAlocacaoCommandValidator()
+    {
         RuleFor(x => x.QuantidadeHorasParceiro).GreaterThan(0).WithMessage("Quantidade de horas deve ser maior que zero.");
         RuleFor(x => x.CustoHoraParceiroEspecifico).GreaterThanOrEqualTo(0).When(x => x.CustoHoraParceiroEspecifico is not null);
     }

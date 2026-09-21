@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../shared/components/Button/Button';
 import { PasswordInput } from '../../shared/components/PasswordInput/PasswordInput';
 import { authService } from '../../shared/services/authService';
+import { useAuth } from '../../shared/context/AuthContext';
 import { cnpjErrorMessage, maskCnpj } from '../../shared/utils/cnpj';
 import { emailErrorMessage } from '../../shared/utils/emailValidation';
 import styles from './Registrar.module.css';
@@ -32,6 +33,7 @@ const VALORES_INICIAIS: FormState = {
 
 export function Registrar() {
   const navigate = useNavigate();
+  const { recarregarSessao } = useAuth();
   const [valores, setValores] = useState<FormState>(VALORES_INICIAIS);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -67,7 +69,7 @@ export function Registrar() {
 
     setCarregando(true);
     try {
-      const organizacao = await authService.registrarOrganizacao({
+      await authService.cadastrarOrganizacao({
         cnpj: valores.cnpj,
         nome: valores.nomeOrganizacao,
         razaoSocial: valores.razaoSocial,
@@ -79,16 +81,14 @@ export function Registrar() {
         email: valores.emailOrganizacao,
         telefone: valores.telefone,
         percentualImposto: Number(valores.percentualImposto),
-      });
-
-      await authService.registrarAdministrador({
-        organizacaoId: organizacao.id,
-        nome: valores.nomeAdministrador,
-        email: valores.emailAdministrador,
+        nomeAdministrador: valores.nomeAdministrador,
+        emailAdministrador: valores.emailAdministrador,
         senha: valores.senha,
       });
 
-      navigate('/login', { replace: true });
+      // O cadastro já abre a sessão do administrador na organização criada.
+      await recarregarSessao();
+      navigate('/', { replace: true });
     } catch {
       setErro('Não foi possível concluir o cadastro. Verifique os dados informados.');
     } finally {

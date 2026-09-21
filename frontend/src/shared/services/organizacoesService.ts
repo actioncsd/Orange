@@ -21,11 +21,6 @@ export const organizacoesService = {
     return data;
   },
 
-  async list(): Promise<Organizacao[]> {
-    const { data } = await api.get<Organizacao[]>('/api/organizacoes');
-    return data;
-  },
-
   async create(input: CreateOrganizacaoInput): Promise<Organizacao> {
     const { data } = await api.post<Organizacao>('/api/organizacoes', input);
     return data;

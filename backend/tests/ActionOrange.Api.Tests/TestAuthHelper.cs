@@ -1,17 +1,26 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
+using ActionOrange.Domain.Entities;
+using ActionOrange.Domain.Enums;
+using ActionOrange.Infrastructure.Adapters.Persistence.Context;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ActionOrange.Api.Tests;
 
+/// <summary>Membro criado pelo fluxo real (convite + aceite), com a sessão já aberta no próprio cliente.</summary>
+public record MembroDeTeste(Guid ParceiroId, Guid UsuarioId, string Email, HttpClient Cliente);
+
 public static class TestAuthHelper
 {
+    public const string Senha = "SenhaForte123";
+
     private static int _sequencial;
 
     public static string ProximoCnpj() => GerarCnpjValido($"1234{Interlocked.Increment(ref _sequencial):00000000}");
     public static string ProximoCpf() => GerarCpfValido($"12345{Interlocked.Increment(ref _sequencial):0000}");
     public static string ProximoEmail() => $"user{Interlocked.Increment(ref _sequencial)}@action.com";
+    public static string ProximoCodigoProjeto() => $"P{Interlocked.Increment(ref _sequencial):0000}";
 
     private static string GerarCpfValido(string base9)
     {
@@ -40,56 +49,191 @@ public static class TestAuthHelper
         return resto < 2 ? 0 : 11 - resto;
     }
 
-    public static async Task<(Guid OrganizacaoId, Guid UsuarioId, string Email, string Senha)> CriarOrganizacaoComAdministradorAsync(HttpClient client, string senha = "SenhaForte123")
+    public static object CadastroRequest(string? cnpj = null, string? emailOrganizacao = null, string? emailAdministrador = null, string senha = Senha) => new
     {
-        var orgResponse = await client.PostAsJsonAsync("/api/organizacoes", new
-        {
-            cnpj = ProximoCnpj(),
-            nome = "Action Consultoria",
-            razaoSocial = "Action Consultoria Ltda",
-            endereco = "Rua das Flores 100",
-            bairro = "Centro",
-            cidade = "Sao Paulo",
-            cep = "01000000",
-            uf = "SP",
-            email = "contato@action.com",
-            telefone = "11987654321",
-            percentualImposto = 10,
-        });
+        cnpj = cnpj ?? ProximoCnpj(),
+        nome = "Action Consultoria",
+        razaoSocial = "Action Consultoria Ltda",
+        endereco = "Rua das Flores 100",
+        bairro = "Centro",
+        cidade = "Sao Paulo",
+        cep = "01000000",
+        uf = "SP",
+        email = emailOrganizacao ?? "contato@action.com",
+        telefone = "11987654321",
+        percentualImposto = 10,
+        nomeAdministrador = "Administrador",
+        emailAdministrador = emailAdministrador ?? ProximoEmail(),
+        senha,
+    };
 
-        var org = await orgResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var organizacaoId = org.GetProperty("id").GetGuid();
+    public static async Task<(Guid OrganizacaoId, Guid UsuarioId, string Email, string Senha)> CriarOrganizacaoComAdministradorAsync(HttpClient client, string senha = Senha)
+    {
         var email = ProximoEmail();
 
-        var adminResponse = await client.PostAsJsonAsync("/api/auth/registrar-administrador", new
-        {
-            organizacaoId,
-            nome = "Administrador Geral",
-            email,
-            senha,
-        });
+        var response = await client.PostAsJsonAsync("/api/auth/cadastro", CadastroRequest(emailAdministrador: email, senha: senha));
+        response.EnsureSuccessStatusCode();
+        GuardarTokenCsrf(client, response);
 
-        var admin = await adminResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var usuarioId = admin.GetProperty("id").GetGuid();
+        var resultado = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var organizacaoId = resultado.GetProperty("organizacao").GetProperty("id").GetGuid();
+        var usuarioId = resultado.GetProperty("administrador").GetProperty("id").GetGuid();
 
         return (organizacaoId, usuarioId, email, senha);
-    }
-
-    public static async Task<string> LoginAsync(HttpClient client, string email, string senha)
-    {
-        var response = await client.PostAsJsonAsync("/api/auth/login", new { email, senha });
-        var resultado = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return resultado.GetProperty("token").GetString()!;
     }
 
     public static async Task<(HttpClient Client, Guid OrganizacaoId)> ClienteAutenticadoComoAdministradorAsync(HttpClient client)
     {
         var (organizacaoId, _, email, senha) = await CriarOrganizacaoComAdministradorAsync(client);
-        var token = await LoginAsync(client, email, senha);
-        AutenticarComo(client, token);
+        await LoginAsync(client, email, senha);
         return (client, organizacaoId);
     }
 
-    public static void AutenticarComo(HttpClient client, string token)
-        => client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    public static Task<HttpResponseMessage> ConvidarAsync(
+        HttpClient client, string email, string funcao = "Desenvolvedor", string perfil = "Colaborador",
+        Guid? projetoId = null, Guid? parceiroExistenteId = null, decimal custoHora = 50)
+        => client.PostAsJsonAsync("/api/convites", new
+        {
+            email,
+            perfil,
+            funcao,
+            tipoContrato = "CltPj8Horas",
+            custoHora,
+            projetoId,
+            horasPlanejadas = projetoId is null ? (int?)null : 40,
+            custoHoraEspecifico = (decimal?)null,
+            parceiroExistenteId,
+        });
+
+    /// <summary>Aceita o último convite enviado ao e-mail criando a conta; a sessão fica aberta no cliente retornado.</summary>
+    public static async Task<(HttpClient Cliente, JsonElement Sessao)> AceitarComNovaContaAsync(
+        CustomWebApplicationFactory factory, string email, string? cpf = null, string nome = "Pessoa Convidada")
+    {
+        var client = factory.CreateClient();
+        var token = factory.Emails.UltimoTokenPara(email);
+
+        var response = await client.PostAsJsonAsync($"/api/convites/{token}/aceitar-nova-conta", new
+        {
+            nome,
+            cpf = cpf ?? ProximoCpf(),
+            senha = Senha,
+            confirmarSenha = Senha,
+        });
+        response.EnsureSuccessStatusCode();
+        GuardarTokenCsrf(client, response);
+
+        return (client, await response.Content.ReadFromJsonAsync<JsonElement>());
+    }
+
+    /// <summary>Convida e aceita: é o único caminho para alguém entrar na organização.</summary>
+    public static async Task<MembroDeTeste> CriarMembroAsync(
+        CustomWebApplicationFactory factory, HttpClient admin, string funcao = "Desenvolvedor", string perfil = "Colaborador",
+        string nome = "Pessoa Convidada")
+    {
+        var email = ProximoEmail();
+        (await ConvidarAsync(admin, email, funcao, perfil)).EnsureSuccessStatusCode();
+
+        var (cliente, sessao) = await AceitarComNovaContaAsync(factory, email, nome: nome);
+        var usuario = sessao.GetProperty("usuario");
+
+        return new MembroDeTeste(usuario.GetProperty("parceiroId").GetGuid(), usuario.GetProperty("id").GetGuid(), email, cliente);
+    }
+
+    public static async Task<Guid> CriarGerenteAsync(CustomWebApplicationFactory factory, HttpClient admin)
+        => (await CriarMembroAsync(factory, admin, funcao: "GerenteDeProjetos", nome: "Gerente de Projetos")).ParceiroId;
+
+    /// <summary>Parceiro cadastrado antes da Fase 4, sem login: só existe no banco e entra na organização por convite.</summary>
+    public static async Task<Guid> CriarParceiroLegadoAsync(CustomWebApplicationFactory factory, Guid organizacaoId, string cpf)
+    {
+        using var scope = factory.Services.CreateScope();
+        var contexto = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var legado = Parceiro.Create(organizacaoId, "Parceiro Legado", cpf, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.Desenvolvedor, 50m);
+        contexto.Parceiros.Add(legado);
+        await contexto.SaveChangesAsync();
+
+        return legado.Id;
+    }
+
+    public static async Task<Guid> CriarContaAsync(HttpClient client, string? cnpj = null)
+    {
+        var response = await client.PostAsJsonAsync("/api/contas", ContaRequest(cnpj));
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    public static object ContaRequest(string? cnpj = null) => new
+    {
+        cnpj = cnpj ?? ProximoCnpj(),
+        nome = "Cliente Exemplo",
+        razaoSocial = "Cliente Exemplo Ltda",
+        endereco = "Av Principal, 200",
+        bairro = "Jardins",
+        cidade = "São Paulo",
+        cep = "02000000",
+        uf = "SP",
+        email = "cliente@exemplo.com",
+        telefone = "11912345678",
+    };
+
+    public static object ProjetoRequest(Guid contaId, Guid gerenteId, string? codigo = null) => new
+    {
+        contaId,
+        codigoProjeto = codigo ?? ProximoCodigoProjeto(),
+        nome = "Projeto Piloto",
+        descricao = "Implantação do sistema de apontamento",
+        gerenteResponsavelId = gerenteId,
+        tipoProjeto = 2,
+        custoComercialPlanejado = 10000,
+        valorVenda = 20000,
+    };
+
+    public static async Task<Guid> CriarProjetoAsync(HttpClient client, Guid gerenteId)
+    {
+        var contaId = await CriarContaAsync(client);
+
+        var response = await client.PostAsJsonAsync("/api/projetos", ProjetoRequest(contaId, gerenteId));
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    public static Task<HttpResponseMessage> AlocarAsync(HttpClient client, Guid projetoId, Guid parceiroId, int horas = 100)
+        => client.PostAsJsonAsync($"/api/projetos/{projetoId}/equipe", new
+        {
+            parceiroId,
+            quantidadeHorasParceiro = horas,
+            custoHoraParceiroEspecifico = (decimal?)null,
+        });
+
+    public static Task<HttpResponseMessage> ApontarAsync(HttpClient client, Guid projetoId, decimal horas = 4)
+        => client.PostAsJsonAsync("/api/me/apontamentos", new
+        {
+            projetoId,
+            dataApontamento = DateOnly.FromDateTime(DateTime.UtcNow),
+            descricaoAtividade = "Atividade do projeto",
+            horasAlocadas = horas,
+        });
+
+    /// <summary>Entra com e-mail e senha: o cookie fica no cliente e o token CSRF da nova sessão vai para os cabeçalhos.</summary>
+    public static async Task<JsonElement> LoginAsync(HttpClient client, string email, string senha = Senha)
+    {
+        var response = await client.PostAsJsonAsync("/api/auth/login", new { email, senha });
+        response.EnsureSuccessStatusCode();
+        GuardarTokenCsrf(client, response);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    /// <summary>Guarda o token antiforgery reemitido pela API (ele muda sempre que a identidade da sessão muda).</summary>
+    public static void GuardarTokenCsrf(HttpClient client, HttpResponseMessage response)
+    {
+        if (!response.Headers.TryGetValues(CabecalhoCsrf, out var valores))
+            return;
+
+        client.DefaultRequestHeaders.Remove(CabecalhoCsrf);
+        client.DefaultRequestHeaders.Add(CabecalhoCsrf, valores.First());
+    }
+
+    public const string CabecalhoCsrf = "X-XSRF-TOKEN";
 }

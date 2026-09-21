@@ -1,4 +1,5 @@
 using ActionOrange.Api.Adapters.Controllers.Requests;
+using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using AppQueries = ActionOrange.Application.Queries;
@@ -10,7 +11,8 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/contas")]
-[Authorize(Roles = "AdminGeral,Administrador")]
+[Authorize(Policy = PoliticasDeAcesso.RequerOrganizacao)]
+[Authorize(Roles = Perfis.Administrador)]
 public class ContasController(IContaService contaService) : ControllerBase
 {
     [HttpGet]
@@ -18,7 +20,7 @@ public class ContasController(IContaService contaService) : ControllerBase
         => Ok(await contaService.SearchAsync(new AppQueries.BuscaAtivoQuery(query.Busca, query.Ativo), cancellationToken));
 
     [HttpPost]
-    [Authorize(Roles = "AdminGeral,Administrador")]
+    [Authorize(Roles = Perfis.Administrador)]
     public async Task<IActionResult> Create([FromBody] CriarContaCommand comando, CancellationToken cancellationToken)
     {
         try
@@ -33,7 +35,7 @@ public class ContasController(IContaService contaService) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
+    [Authorize(Roles = Perfis.Administrador)]
     public async Task<IActionResult> Update(Guid id, [FromBody] AtualizarContaCommand comando, CancellationToken cancellationToken)
     {
         try
@@ -47,7 +49,7 @@ public class ContasController(IContaService contaService) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/ativar")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
+    [Authorize(Roles = Perfis.Administrador)]
     public async Task<IActionResult> Ativar(Guid id, CancellationToken cancellationToken)
     {
         try
@@ -61,7 +63,7 @@ public class ContasController(IContaService contaService) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/inativar")]
-    [Authorize(Roles = "AdminGeral,Administrador")]
+    [Authorize(Roles = Perfis.Administrador)]
     public async Task<IActionResult> Inativar(Guid id, CancellationToken cancellationToken)
     {
         try

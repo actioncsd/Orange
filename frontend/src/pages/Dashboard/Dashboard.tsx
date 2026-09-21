@@ -7,13 +7,12 @@ import {
 import { CardMetrica } from './components/CardMetrica/CardMetrica';
 import { Spinner } from '../../shared/components/Spinner/Spinner';
 import { FiltroPeriodo } from '../../shared/components/FiltroPeriodo/FiltroPeriodo';
-import type { FiltroPeriodoValues } from '../../shared/components/FiltroPeriodo/FiltroPeriodo';
+import type { ConsultorDoFiltro, FiltroPeriodoValues, ProjetoDoFiltro } from '../../shared/components/FiltroPeriodo/FiltroPeriodo';
 import { dashboardService } from '../../shared/services/dashboardService';
 import { projetosService } from '../../shared/services/projetosService';
-import { parceirosService } from '../../shared/services/parceirosService';
+import { equipeService } from '../../shared/services/equipeService';
+import { minhaAreaService } from '../../shared/services/minhaAreaService';
 import type { Dashboard as DashboardType } from '../../shared/types/Dashboard';
-import type { Projeto } from '../../shared/types/Projeto';
-import type { Parceiro } from '../../shared/types/Parceiro';
 import { formatarDataCurta, formatarHoras, formatarMoeda } from '../../shared/utils/formatters';
 import { useToast } from '../../shared/context/ToastContext';
 import { useAuth } from '../../shared/context/AuthContext';
@@ -29,12 +28,13 @@ function dataMenos(dias: number): string {
 
 export function Dashboard() {
   const { usuario } = useAuth();
-  const ehAdmin = usuario?.perfil === 'AdminGeral' || usuario?.perfil === 'Administrador';
+  const ehAdmin = usuario?.perfil === 'Administrador';
+  const organizacaoId = usuario?.organizacaoId;
   const { mostrarErro } = useToast();
   const [dados, setDados] = useState<DashboardType | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const [projetos, setProjetos] = useState<Projeto[]>([]);
-  const [parceiros, setParceiros] = useState<Parceiro[]>([]);
+  const [projetos, setProjetos] = useState<ProjetoDoFiltro[]>([]);
+  const [parceiros, setParceiros] = useState<ConsultorDoFiltro[]>([]);
   const [filtro, setFiltro] = useState<FiltroPeriodoValues>({
     dataInicio: dataMenos(29),
     dataFim: hoje(),
@@ -43,11 +43,14 @@ export function Dashboard() {
   });
 
   useEffect(() => {
-    projetosService.search({}).then(setProjetos).catch(() => setProjetos([]));
     if (ehAdmin) {
-      parceirosService.search({}).then(setParceiros).catch(() => setParceiros([]));
+      projetosService.search({}).then(setProjetos).catch(() => setProjetos([]));
+      equipeService.listar().then(setParceiros).catch(() => setParceiros([]));
+    } else if (organizacaoId) {
+      // Gestor e Colaborador veem os próprios apontamentos: o filtro lista os projetos em que estão alocados.
+      minhaAreaService.listarProjetosDaOrganizacao(organizacaoId).then(setProjetos).catch(() => setProjetos([]));
     }
-  }, [ehAdmin]);
+  }, [ehAdmin, organizacaoId]);
 
   useEffect(() => {
     let ativo = true;

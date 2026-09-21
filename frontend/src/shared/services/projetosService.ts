@@ -1,6 +1,6 @@
 import { api } from './api';
-import type { Projeto, TipoProjeto } from '../types/Projeto';
-import type { PlanejamentoProjeto } from '../types/PlanejamentoProjeto';
+import type { Projeto, ProjetoDetalhe, TipoProjeto } from '../types/Projeto';
+import type { AdicionarNaEquipeInput, AlocacaoEquipe, AtualizarAlocacaoInput, MembroDisponivel } from '../types/Equipe';
 
 export interface CreateProjetoInput {
   contaId: string;
@@ -21,20 +21,17 @@ export interface SearchProjetosParams {
   ativo?: boolean;
 }
 
-export interface CriarPlanejamentoInput {
-  parceiroId: string;
-  quantidadeHorasParceiro: number;
-  custoHoraParceiroEspecifico?: number | null;
-}
-
-export interface AtualizarPlanejamentoInput {
-  quantidadeHorasParceiro: number;
-  custoHoraParceiroEspecifico?: number | null;
-}
+const caminhoDaEquipe = (projetoId: string) => `/api/projetos/${projetoId}/equipe`;
 
 export const projetosService = {
+  /** Administrador recebe todos os projetos da organização; Gestor, somente os que gerencia. */
   async search(params: SearchProjetosParams): Promise<Projeto[]> {
     const { data } = await api.get<Projeto[]>('/api/projetos', { params });
+    return data;
+  },
+
+  async obter(id: string): Promise<ProjetoDetalhe> {
+    const { data } = await api.get<ProjetoDetalhe>(`/api/projetos/${id}`);
     return data;
   },
 
@@ -58,28 +55,33 @@ export const projetosService = {
     return data;
   },
 
-  async listPlanejamentos(projetoId: string): Promise<PlanejamentoProjeto[]> {
-    const { data } = await api.get<PlanejamentoProjeto[]>(`/api/projetos/${projetoId}/planejamentos`);
+  async listarEquipe(projetoId: string): Promise<AlocacaoEquipe[]> {
+    const { data } = await api.get<AlocacaoEquipe[]>(caminhoDaEquipe(projetoId));
     return data;
   },
 
-  async criarPlanejamento(projetoId: string, input: CriarPlanejamentoInput): Promise<PlanejamentoProjeto> {
-    const { data } = await api.post<PlanejamentoProjeto>(`/api/projetos/${projetoId}/planejamentos`, input);
+  async listarDisponiveis(projetoId: string): Promise<MembroDisponivel[]> {
+    const { data } = await api.get<MembroDisponivel[]>(`${caminhoDaEquipe(projetoId)}/disponiveis`);
     return data;
   },
 
-  async atualizarPlanejamento(planejamentoId: string, input: AtualizarPlanejamentoInput): Promise<PlanejamentoProjeto> {
-    const { data } = await api.put<PlanejamentoProjeto>(`/api/projetos/planejamentos/${planejamentoId}`, input);
+  async adicionarNaEquipe(projetoId: string, input: AdicionarNaEquipeInput): Promise<AlocacaoEquipe> {
+    const { data } = await api.post<AlocacaoEquipe>(caminhoDaEquipe(projetoId), input);
     return data;
   },
 
-  async ativarPlanejamento(planejamentoId: string): Promise<PlanejamentoProjeto> {
-    const { data } = await api.patch<PlanejamentoProjeto>(`/api/projetos/planejamentos/${planejamentoId}/ativar`);
+  async atualizarAlocacao(projetoId: string, alocacaoId: string, input: AtualizarAlocacaoInput): Promise<AlocacaoEquipe> {
+    const { data } = await api.put<AlocacaoEquipe>(`${caminhoDaEquipe(projetoId)}/${alocacaoId}`, input);
     return data;
   },
 
-  async inativarPlanejamento(planejamentoId: string): Promise<PlanejamentoProjeto> {
-    const { data } = await api.patch<PlanejamentoProjeto>(`/api/projetos/planejamentos/${planejamentoId}/inativar`);
+  async ativarAlocacao(projetoId: string, alocacaoId: string): Promise<AlocacaoEquipe> {
+    const { data } = await api.patch<AlocacaoEquipe>(`${caminhoDaEquipe(projetoId)}/${alocacaoId}/ativar`);
+    return data;
+  },
+
+  async inativarAlocacao(projetoId: string, alocacaoId: string): Promise<AlocacaoEquipe> {
+    const { data } = await api.patch<AlocacaoEquipe>(`${caminhoDaEquipe(projetoId)}/${alocacaoId}/inativar`);
     return data;
   },
 };

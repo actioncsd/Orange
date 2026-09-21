@@ -1,5 +1,6 @@
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Infrastructure.Adapters.Emailing;
+using ActionOrange.Infrastructure.Adapters.Persistence;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using ActionOrange.Infrastructure.Adapters.Persistence.Repositories;
 using ActionOrange.Infrastructure.Adapters.Security;
@@ -25,12 +26,14 @@ public static class DependencyInjection
         services.AddScoped<IApontamentoProjetoRepository, ApontamentoProjetoRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
-        services.AddScoped<IConviteParceiroRepository, ConviteParceiroRepository>();
+        services.AddScoped<IConviteRepository, ConviteRepository>();
+        services.AddScoped<IMinhaAreaRepository, MinhaAreaRepository>();
+        services.AddScoped<IPlataformaRepository, PlataformaRepository>();
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         services.AddSingleton<IDateProvider, SystemDateProvider>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<ISecureTokenGenerator, SecureTokenGenerator>();
-        services.AddScoped<ITokenGenerator, JwtTokenGenerator>();
 
         // Quando 'Brevo:ApiKey' está configurada, o envio de e-mail usa a API HTTP do Brevo
         // (contorna bloqueios de porta SMTP em hosts como o Render). Sem essa chave, cai no SMTP

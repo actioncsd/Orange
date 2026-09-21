@@ -45,6 +45,7 @@ public class OrganizacaoConfiguration : IEntityTypeConfiguration<Organizacao>
             .IsRequired();
 
         builder.Property(x => x.PercentualImposto).HasColumnType("numeric(5,2)");
+        builder.Property(x => x.Ativo).IsRequired();
 
         builder.HasIndex(x => x.Cnpj).IsUnique();
     }
