@@ -1,4 +1,5 @@
 import type { MeuApontamento } from '../../../../shared/types/MinhaArea';
+import { formatarHoras } from '../../../../shared/utils/formatters';
 
 interface ApontamentosListProps {
   apontamentos: MeuApontamento[];
@@ -26,7 +27,7 @@ export function ApontamentosList({ apontamentos }: ApontamentosListProps) {
               <td>{apontamento.organizacaoNome}</td>
               <td>{apontamento.codigoProjeto} - {apontamento.projetoNome}</td>
               <td>{apontamento.descricaoAtividade}</td>
-              <td>{apontamento.horasAlocadas}</td>
+              <td>{formatarHoras(apontamento.horasAlocadas)}</td>
             </tr>
           ))}
         </tbody>
