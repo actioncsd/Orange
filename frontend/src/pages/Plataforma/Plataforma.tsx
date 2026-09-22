@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { OrganizacoesPlataformaList } from './components/OrganizacoesPlataformaList/OrganizacoesPlataformaList';
 import { FiltroToolbar } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import type { FiltroStatus } from '../../shared/components/FiltroToolbar/FiltroToolbar';
@@ -79,6 +80,8 @@ export function Plataforma() {
   }
 
   const suspensas = organizacoes.filter((organizacao) => !organizacao.ativo).length;
+  // Base recém-criada: sem o convite para criar a primeira organização, o admin da plataforma fica sem caminho.
+  const baseVazia = organizacoes.length === 0 && !buscaDebounced && status === 'todos';
 
   return (
     <>
@@ -104,6 +107,12 @@ export function Plataforma() {
 
         {carregando ? (
           <Spinner bloco rotulo="Carregando organizações..." />
+        ) : baseVazia ? (
+          <div className="text-center py-5">
+            <p className="mb-1">Nenhuma organização cadastrada ainda.</p>
+            <p className="text-muted small">Cada organização também pode se cadastrar sozinha pela tela de registro.</p>
+            <Link to="/organizacoes/nova" className="btn btn-primary mt-2">Criar a primeira organização</Link>
+          </div>
         ) : (
           <OrganizacoesPlataformaList
             organizacoes={organizacoes}

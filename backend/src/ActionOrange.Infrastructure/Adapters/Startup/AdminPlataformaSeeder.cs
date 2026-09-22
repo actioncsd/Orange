@@ -32,8 +32,19 @@ public static class AdminPlataformaSeeder
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(AdminPlataformaSeeder));
 
-        if (await context.Usuarios.AnyAsync(u => u.EhAdminPlataforma, cancellationToken))
+        var jaExistente = await context.Usuarios
+            .Where(u => u.EhAdminPlataforma)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (jaExistente is not null)
+        {
+            // Quem já tem admin da plataforma não recebe outro: sem este log, a configuração parece ter sido ignorada.
+            logger.LogInformation(
+                "Administrador da plataforma já cadastrado ({Email}); '{ChaveEmail}' e '{ChaveSenha}' não são aplicados.",
+                jaExistente.Value, ChaveEmail, ChaveSenha);
             return;
+        }
 
         var email = Ler(configuration, ChaveEmail, ChaveEmailLegada, logger);
         var senha = Ler(configuration, ChaveSenha, ChaveSenhaLegada, logger);

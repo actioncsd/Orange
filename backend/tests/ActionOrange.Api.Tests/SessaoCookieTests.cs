@@ -5,6 +5,7 @@ using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Domain.Entities;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -254,5 +255,39 @@ public class LimiteDeTentativasTests(LimiteDeTentativasFactory factory) : IClass
 
         Assert.All(respostas.Take(LimiteDeTentativasFactory.Limite), status => Assert.Equal(HttpStatusCode.Unauthorized, status));
         Assert.Equal(HttpStatusCode.TooManyRequests, respostas[^1]);
+    }
+}
+
+/// <summary>Front e API em sites diferentes: a sessão só sobrevive como cookie SameSite=None.</summary>
+public class CookieEntreSitesFactory : CustomWebApplicationFactory
+{
+    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+
+        // UseSetting entra na configuração antes da inicialização ler a seção Autenticacao.
+        builder.UseSetting("Autenticacao:CookieSameSite", "None");
+    }
+}
+
+public class CookieEntreSitesTests(CookieEntreSitesFactory factory) : IClassFixture<CookieEntreSitesFactory>
+{
+    [Fact]
+    public async Task ComSameSiteNone_ShouldEmitirCookiesSecureEParticionados()
+    {
+        var client = factory.CreateClient();
+        var (_, _, email, senha) = await TestAuthHelper.CriarOrganizacaoComAdministradorAsync(factory.CreateClient());
+
+        var response = await client.PostAsJsonAsync("/api/auth/login", new { email, senha });
+        var cookies = response.Headers.GetValues("Set-Cookie").ToList();
+
+        // Sem Secure o navegador recusa SameSite=None; sem Partitioned o Chrome descarta cookies de terceiros.
+        foreach (var nome in new[] { "orange.sid", "orange.csrf" })
+        {
+            var cookie = Assert.Single(cookies, c => c.StartsWith($"{nome}=", StringComparison.Ordinal));
+            Assert.Contains("samesite=none", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("partitioned", cookie, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

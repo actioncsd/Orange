@@ -5,7 +5,20 @@ import { useAuth } from '../../shared/context/AuthContext';
 import { Button } from '../../shared/components/Button/Button';
 import { PasswordInput } from '../../shared/components/PasswordInput/PasswordInput';
 import { isValidEmail } from '../../shared/utils/emailValidation';
+import { SessaoNaoGuardadaError } from '../../shared/services/erros';
 import styles from './Login.module.css';
+
+/** Endereço da API, para dizer de quem o navegador precisa aceitar cookies. */
+function enderecoDaApi(): string {
+  const url = import.meta.env.VITE_API_URL;
+  if (!url) return 'este site';
+
+  try {
+    return new URL(url, window.location.origin).host;
+  } catch {
+    return 'este site';
+  }
+}
 
 export function Login() {
   const { login } = useAuth();
@@ -30,8 +43,10 @@ export function Login() {
       await login(email, senha);
       const destino = (location.state as { from?: string } | null)?.from ?? '/';
       navigate(destino, { replace: true });
-    } catch {
-      setErro('Email ou senha inválidos.');
+    } catch (falha) {
+      setErro(falha instanceof SessaoNaoGuardadaError
+        ? `Sua senha está correta, mas o navegador não guardou a sessão porque bloqueia cookies de outro site. Libere os cookies de ${enderecoDaApi()} ou entre por outro navegador.`
+        : 'Email ou senha inválidos.');
     } finally {
       setCarregando(false);
     }

@@ -38,9 +38,34 @@ var secaoAutenticacao = builder.Configuration.GetSection(AutenticacaoOptions.Sec
 builder.Services.Configure<AutenticacaoOptions>(secaoAutenticacao);
 var autenticacao = secaoAutenticacao.Get<AutenticacaoOptions>() ?? new AutenticacaoOptions();
 
+// Front e API em sites diferentes: o navegador só envia o cookie se ele for SameSite=None + Secure,
+// e o Chrome ainda exige o atributo Partitioned quando bloqueia cookies de terceiros.
+var cookieEntreSites = autenticacao.CookieSameSite == SameSiteMode.None;
+
 // Fora de desenvolvimento os cookies só trafegam em HTTPS (atrás de proxy, o esquema vem do X-Forwarded-Proto).
-// Em desenvolvimento seguem o esquema da requisição, para a API funcionar em http://localhost.
-var politicaCookieSeguro = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+// Em desenvolvimento seguem o esquema da requisição, para a API funcionar em http://localhost — exceto com
+// SameSite=None, que é recusado sem Secure em qualquer ambiente.
+var politicaCookieSeguro = builder.Environment.IsDevelopment() && !cookieEntreSites
+    ? CookieSecurePolicy.SameAsRequest
+    : CookieSecurePolicy.Always;
+
+// Sem HTTPS, o navegador recusa o cookie e o antiforgery derruba o login: melhor avisar na inicialização.
+if (cookieEntreSites && builder.Environment.IsDevelopment())
+{
+    Console.WriteLine(
+        "AVISO: Autenticacao:CookieSameSite=None exige HTTPS. Em desenvolvimento, use o perfil 'https' " +
+        "(dotnet run --launch-profile https); em HTTP puro o login falha.");
+}
+
+void ConfigurarCookie(CookieBuilder cookie)
+{
+    cookie.HttpOnly = true;
+    cookie.SecurePolicy = politicaCookieSeguro;
+    cookie.SameSite = autenticacao.CookieSameSite;
+
+    if (cookieEntreSites)
+        cookie.Extensions.Add("Partitioned");
+}
 
 // Chaves no banco: sem isso, cada deploy ou nova instância invalidaria todos os cookies emitidos.
 builder.Services.AddDataProtection()
@@ -52,9 +77,7 @@ builder.Services
     .AddCookie(options =>
     {
         options.Cookie.Name = AutenticacaoOptions.NomeCookieSessao;
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = politicaCookieSeguro;
-        options.Cookie.SameSite = autenticacao.CookieSameSite;
+        ConfigurarCookie(options.Cookie);
         options.ExpireTimeSpan = TimeSpan.FromHours(autenticacao.DuracaoSessaoHoras);
         options.SlidingExpiration = true;
 
@@ -88,9 +111,7 @@ builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = AutenticacaoOptions.CabecalhoCsrf;
     options.Cookie.Name = AutenticacaoOptions.NomeCookieAntiforgery;
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = politicaCookieSeguro;
-    options.Cookie.SameSite = autenticacao.CookieSameSite;
+    ConfigurarCookie(options.Cookie);
 });
 
 builder.Services.AddAuthorization(options =>
@@ -162,6 +183,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 await AdminPlataformaSeeder.SeedAsync(app.Services);
+await DadosDeDemonstracaoSeeder.SeedAsync(app.Services);
 
 app.UseForwardedHeaders();
 

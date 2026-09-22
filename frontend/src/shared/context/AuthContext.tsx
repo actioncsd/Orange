@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { isAxiosError } from 'axios';
 import { authService } from '../services/authService';
 import { registrarAoPerderSessao } from '../services/api';
+import { SessaoNaoGuardadaError } from '../services/erros';
 import type { OrganizacaoDaSessao, Sessao, UsuarioAutenticado } from '../types/Auth';
 
 interface AuthContextValue {
@@ -51,7 +53,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, senha: string) => {
-    setSessao(await authService.login(email, senha));
+    const sessaoAberta = await authService.login(email, senha);
+
+    try {
+      // Confirma que o cookie ficou no navegador: com a API em outro site, ele pode ser descartado silenciosamente.
+      await authService.obterSessao();
+    } catch (erro) {
+      setSessao(null);
+      if (isAxiosError(erro) && erro.response?.status === 401) throw new SessaoNaoGuardadaError();
+      throw erro;
+    }
+
+    setSessao(sessaoAberta);
   }, []);
 
   const logout = useCallback(async () => {

@@ -10,10 +10,14 @@ public class AutenticacaoOptions
     public int DuracaoSessaoHoras { get; set; } = 8;
 
     /// <summary>
-    /// "Lax" exige front e API no mesmo site (ex.: app.dominio.com.br e api.dominio.com.br, ou proxy /api).
-    /// "None" só para front e API em sites diferentes — navegadores que bloqueiam cookies de terceiros derrubam a sessão.
+    /// "Lax" (padrão) exige front e API no mesmo site (ex.: app.dominio.com.br e api.dominio.com.br, ou proxy /api).
+    /// <para>
+    /// "None" é para front e API em sites diferentes: o cookie passa a sair com Secure e Partitioned em qualquer
+    /// ambiente. O Safari e outros navegadores que bloqueiam cookies de terceiros continuam descartando a sessão,
+    /// então é uma solução temporária. A proteção contra CSRF não depende disto: continua no token antiforgery.
+    /// </para>
     /// </summary>
-    public SameSiteMode CookieSameSite { get; set; } = SameSiteMode.Lax;
+    public SameSiteMode CookieSameSite { get; set; } = SameSiteMode.None;
 
     /// <summary>Por quanto tempo uma sessão validada contra o banco fica em cache (0 = valida a cada requisição).</summary>
     public int CacheValidacaoSessaoSegundos { get; set; } = 60;

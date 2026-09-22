@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Plataforma } from './Plataforma';
 import { plataformaService } from '../../shared/services/plataformaService';
@@ -17,7 +18,9 @@ const orgSuspensa: OrganizacaoPlataforma = { ...orgAtiva, id: 'o2', nome: 'Org B
 function renderizar() {
   return render(
     <ToastProvider>
-      <Plataforma />
+      <MemoryRouter>
+        <Plataforma />
+      </MemoryRouter>
     </ToastProvider>,
   );
 }
@@ -65,6 +68,25 @@ describe('Plataforma', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reativar' }));
 
     expect(plataformaService.reativar).toHaveBeenCalledWith('o2');
+  });
+
+  it('should invite the platform admin to create the first organization on an empty base', async () => {
+    vi.mocked(plataformaService.listarOrganizacoes).mockResolvedValue([]);
+
+    renderizar();
+
+    expect(await screen.findByText('Nenhuma organização cadastrada ainda.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Criar a primeira organização' })).toHaveAttribute('href', '/organizacoes/nova');
+  });
+
+  it('should not offer the first organization shortcut when a search returns nothing', async () => {
+    vi.mocked(plataformaService.listarOrganizacoes).mockResolvedValue([]);
+
+    renderizar();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Buscar' }), 'acme');
+
+    expect(await screen.findByText('Nenhuma organização encontrada.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Criar a primeira organização' })).not.toBeInTheDocument();
   });
 
   it('should show the administrators of an organization for contact', async () => {

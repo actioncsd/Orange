@@ -1,6 +1,7 @@
 using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Ports.Outbound;
 using ActionOrange.Infrastructure.Adapters.Persistence.Context;
+using ActionOrange.Infrastructure.Adapters.Startup;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
+        // Os testes montam seus próprios cenários: as organizações de demonstração tornariam as contagens imprevisíveis.
+        builder.UseSetting(DadosDeDemonstracaoSeeder.ChaveHabilitado, "false");
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
