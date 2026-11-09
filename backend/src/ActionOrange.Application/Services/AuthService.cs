@@ -52,16 +52,15 @@ public class AuthService(
         var emailAdministrador = Email.Create(comando.EmailAdministrador).Value;
 
         if (await usuarioRepository.GetByEmailAsync(emailAdministrador, cancellationToken) is not null)
-            throw new DomainException("Já existe um usuário cadastrado com este email.");
+            throw new CampoInvalidoException("EmailAdministrador", "Este e-mail já está cadastrado.");
 
         if (await organizacaoRepository.ExisteComCnpjAsync(comando.Cnpj, cancellationToken))
-            throw new DomainException("Já existe uma organização cadastrada com este CNPJ.");
+            throw new CampoInvalidoException("Cnpj", "Já existe uma organização com este CNPJ.");
 
-        var dados = EnderecoContato.Create(
-            comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
-            comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
-
-        var organizacao = Organizacao.Create(comando.Cnpj, dados, comando.PercentualImposto);
+        var organizacao = Organizacao.CriarSimplificada(comando.Cnpj, comando.Nome, emailAdministrador);
+        organizacao.PreencherDadosOpcionais(
+            comando.RazaoSocial, comando.Endereco, comando.Bairro, comando.Cidade, comando.Cep, comando.Uf,
+            comando.Email, comando.Telefone, comando.PercentualImposto);
         var usuario = Usuario.Create(comando.NomeAdministrador, emailAdministrador, passwordHasher.Hash(comando.Senha));
         var administrador = Parceiro.CriarAdministradorDaOrganizacao(organizacao.Id, usuario);
 

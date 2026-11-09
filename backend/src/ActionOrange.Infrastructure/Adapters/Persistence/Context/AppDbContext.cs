@@ -19,6 +19,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ApontamentoProjeto> ApontamentosProjeto => Set<ApontamentoProjeto>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Convite> Convites => Set<Convite>();
+    public DbSet<TipoGerente> TiposGerente => Set<TipoGerente>();
+    public DbSet<TipoDeProjeto> TiposDeProjeto => Set<TipoDeProjeto>();
+    public DbSet<ProjetoGerente> ProjetosGerentes => Set<ProjetoGerente>();
+    public DbSet<ArquivoProposta> ArquivosProposta => Set<ArquivoProposta>();
 
     /// <summary>
     /// Organização do usuário autenticado. Lida a cada consulta (o EF parametriza membros do DbContext nos filtros),

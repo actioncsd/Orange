@@ -26,17 +26,14 @@ public class MappingProfile : Profile
 
         CreateMap<Organizacao, OrganizacaoDto>()
             .ForMember(d => d.Cnpj, opt => opt.MapFrom(s => s.Cnpj.Value))
-            .ForMember(d => d.Cep, opt => opt.MapFrom(s => s.Cep.Value))
             .ForMember(d => d.Email, opt => opt.MapFrom(s => s.Email.Value))
-            .ForMember(d => d.Telefone, opt => opt.MapFrom(s => s.Telefone.Value));
+            .ForCtorParam("Cep", opt => opt.MapFrom(s => s.Cep == null ? string.Empty : s.Cep.Value))
+            .ForCtorParam("Telefone", opt => opt.MapFrom(s => s.Telefone == null ? string.Empty : s.Telefone.Value));
 
         CreateMap<Conta, ContaDto>()
             .ForMember(d => d.Cnpj, opt => opt.MapFrom(s => s.Cnpj.Value))
             .ForMember(d => d.Cep, opt => opt.MapFrom(s => s.Cep.Value))
             .ForMember(d => d.Email, opt => opt.MapFrom(s => s.Email.Value))
             .ForMember(d => d.Telefone, opt => opt.MapFrom(s => s.Telefone.Value));
-
-        CreateMap<Projeto, ProjetoDto>()
-            .ForMember(d => d.TipoProjeto, opt => opt.MapFrom(s => s.TipoProjeto.ToString()));
     }
 }

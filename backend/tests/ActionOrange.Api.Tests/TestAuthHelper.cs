@@ -177,23 +177,51 @@ public static class TestAuthHelper
         telefone = "11912345678",
     };
 
-    public static object ProjetoRequest(Guid contaId, Guid gerenteId, string? codigo = null) => new
+    public static async Task<(Guid TipoDeProjetoId, Guid TipoGerenteId)> ObterTiposAsync(HttpClient client, bool controlaCustoEVenda = true)
+    {
+        var existentes = await client.GetFromJsonAsync<JsonElement>("/api/configuracoes/tipos-projeto");
+
+        if (existentes.GetArrayLength() > 0)
+        {
+            var primeiro = existentes[0];
+            return (primeiro.GetProperty("id").GetGuid(), primeiro.GetProperty("gerentes")[0].GetProperty("tipoGerenteId").GetGuid());
+        }
+
+        var tipoGerente = await client.PostAsJsonAsync("/api/configuracoes/tipos-gerente", new { nome = "Gerente de Projeto" });
+        tipoGerente.EnsureSuccessStatusCode();
+        var tipoGerenteId = (await tipoGerente.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var tipoDeProjeto = await client.PostAsJsonAsync("/api/configuracoes/tipos-projeto", new
+        {
+            nome = "Projeto Fechado",
+            sigla = "PF",
+            controlaCustoEVenda,
+            gerentes = new[] { new { tipoGerenteId, obrigatorio = true } },
+        });
+        tipoDeProjeto.EnsureSuccessStatusCode();
+
+        return ((await tipoDeProjeto.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid(), tipoGerenteId);
+    }
+
+    public static object ProjetoRequest(Guid contaId, Guid gerenteId, Guid tipoDeProjetoId, Guid tipoGerenteId, string? codigo = null) => new
     {
         contaId,
         codigoProjeto = codigo ?? ProximoCodigoProjeto(),
         nome = "Projeto Piloto",
         descricao = "Implantação do sistema de apontamento",
-        gerenteResponsavelId = gerenteId,
-        tipoProjeto = 2,
+        tipoDeProjetoId,
+        codigoProposta = (string?)null,
         custoComercialPlanejado = 10000,
         valorVenda = 20000,
+        gerentes = new[] { new { tipoGerenteId, parceiroId = gerenteId } },
     };
 
     public static async Task<Guid> CriarProjetoAsync(HttpClient client, Guid gerenteId)
     {
         var contaId = await CriarContaAsync(client);
+        var (tipoDeProjetoId, tipoGerenteId) = await ObterTiposAsync(client);
 
-        var response = await client.PostAsJsonAsync("/api/projetos", ProjetoRequest(contaId, gerenteId));
+        var response = await client.PostAsJsonAsync("/api/projetos", ProjetoRequest(contaId, gerenteId, tipoDeProjetoId, tipoGerenteId));
         response.EnsureSuccessStatusCode();
 
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();

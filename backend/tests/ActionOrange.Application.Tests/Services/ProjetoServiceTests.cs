@@ -17,6 +17,10 @@ public class ProjetoServiceTests
     private readonly Mock<IOrganizacaoRepository> _organizacaoRepositoryMock = new();
     private readonly Mock<IParceiroRepository> _parceiroRepositoryMock = new();
     private readonly Mock<IPlanejamentoProjetoRepository> _planejamentoRepositoryMock = new();
+    private readonly Mock<ITipoDeProjetoRepository> _tipoDeProjetoRepositoryMock = new();
+    private readonly Mock<ITipoGerenteRepository> _tipoGerenteRepositoryMock = new();
+    private readonly Mock<IProjetoGerenteRepository> _projetoGerenteRepositoryMock = new();
+    private readonly Mock<IArquivoPropostaRepository> _arquivoPropostaRepositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
     private static readonly Guid OrganizacaoId = Guid.NewGuid();
     private readonly Guid _gerenteId = Guid.NewGuid();
@@ -30,11 +34,12 @@ public class ProjetoServiceTests
 
     private ProjetoService CriarService(PerfilUsuario perfil = PerfilUsuario.Administrador, Guid? parceiroId = null) => new(
         _projetoRepositoryMock.Object, _contaRepositoryMock.Object, _organizacaoRepositoryMock.Object, _parceiroRepositoryMock.Object,
-        _planejamentoRepositoryMock.Object, _unitOfWorkMock.Object, new FakeTenantContext(OrganizacaoId, parceiroId, perfil), TestMapper.Create());
+        _planejamentoRepositoryMock.Object, _tipoDeProjetoRepositoryMock.Object, _tipoGerenteRepositoryMock.Object,
+        _projetoGerenteRepositoryMock.Object, _arquivoPropostaRepositoryMock.Object, _unitOfWorkMock.Object, new FakeTenantContext(OrganizacaoId, parceiroId, perfil), TestMapper.Create());
 
     private Projeto ConfigurarProjeto()
     {
-        var projeto = Projeto.Create(OrganizacaoId, Guid.NewGuid(), "PRJ", "Projeto", "Descrição", _gerenteId, TipoProjeto.Ams, 1000m, 2000m, 10m);
+        var projeto = Projeto.Create(OrganizacaoId, Guid.NewGuid(), "PRJ", "Projeto", "Descrição", _gerenteId, Guid.NewGuid(), null, true, 1000m, 2000m, 10m);
         _projetoRepositoryMock.Setup(r => r.GetByIdAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         return projeto;
     }
@@ -143,22 +148,161 @@ public class ProjetoServiceTests
             CriarService().AtualizarAlocacaoAsync(projeto.Id, alocacaoDeOutroProjeto.Id, new AtualizarAlocacaoCommand(20, null)));
     }
 
-    [Fact]
-    public async Task CreateAsync_ComCodigoJaUsadoNaOrganizacao_ShouldThrowDomainException()
+    private static Conta NovaConta() => Conta.Create(OrganizacaoId, "11444777000161",
+        Domain.ValueObjects.EnderecoContato.Create("Cliente", "Cliente Ltda", "Rua", "Centro", "SP", "01000000", "SP", "c@c.com", "11987654321"));
+
+    private Parceiro NovoGerente()
     {
-        var conta = Conta.Create(OrganizacaoId, "11444777000161",
-            Domain.ValueObjects.EnderecoContato.Create("Cliente", "Cliente Ltda", "Rua", "Centro", "SP", "01000000", "SP", "c@c.com", "11987654321"));
         var gerente = Parceiro.Create(OrganizacaoId, "Gerente", null, TipoContratoParceiro.CltPj8Horas, FuncaoParceiro.GerenteDeProjetos, 100m);
+        _parceiroRepositoryMock.Setup(r => r.GetByIdAsync(gerente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gerente);
+        return gerente;
+    }
+
+    private TipoDeProjeto ConfigurarTipo(bool controlaCustoEVenda, params (Guid TipoGerenteId, bool Obrigatorio)[] gerentes)
+    {
+        var tipo = TipoDeProjeto.Create(OrganizacaoId, "Projeto Fechado", "PF", controlaCustoEVenda, gerentes);
+        _tipoDeProjetoRepositoryMock.Setup(r => r.GetByIdAsync(tipo.Id, It.IsAny<CancellationToken>())).ReturnsAsync(tipo);
+        return tipo;
+    }
+
+    private Conta ConfigurarContaEOrganizacao()
+    {
+        var conta = NovaConta();
         var organizacao = Organizacao.Create("11222333000181",
             Domain.ValueObjects.EnderecoContato.Create("Org", "Org Ltda", "Rua", "Centro", "SP", "01000000", "SP", "o@o.com", "11987654321"), 10m);
         _contaRepositoryMock.Setup(r => r.GetByIdAsync(conta.Id, It.IsAny<CancellationToken>())).ReturnsAsync(conta);
-        _parceiroRepositoryMock.Setup(r => r.GetByIdAsync(gerente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gerente);
         _organizacaoRepositoryMock.Setup(r => r.GetByIdAsync(OrganizacaoId, It.IsAny<CancellationToken>())).ReturnsAsync(organizacao);
+        return conta;
+    }
+
+    [Fact]
+    public async Task CreateAsync_ComCodigoJaUsadoNaOrganizacao_ShouldThrowCampoInvalido()
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var gerente = NovoGerente();
+        var tipoGerenteId = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoGerenteId, true));
         _projetoRepositoryMock.Setup(r => r.ExisteComCodigoAsync("PRJ-1", null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        await Assert.ThrowsAsync<DomainException>(() => CriarService().CreateAsync(
-            new CriarProjetoCommand(conta.Id, "PRJ-1", "Projeto", "", gerente.Id, TipoProjeto.Ams, 1000m, 2000m)));
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() => CriarService().CreateAsync(
+            new CriarProjetoCommand(conta.Id, "PRJ-1", "Projeto", "", tipo.Id, null, 1000m, 2000m, [new GerenteDoProjetoInput(tipoGerenteId, gerente.Id)])));
 
+        Assert.Equal("CodigoProjeto", excecao.Campo);
         _projetoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Projeto>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task CreateAsync_ComVariosGerentes_ShouldCriarVinculosERegistrarSequenciaDoTipo()
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var principal = NovoGerente();
+        var tecnico = NovoGerente();
+        var tipoPrincipal = Guid.NewGuid();
+        var tipoTecnico = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoPrincipal, true), (tipoTecnico, false));
+
+        var dto = await CriarService().CreateAsync(new CriarProjetoCommand(
+            conta.Id, "PF00007", "Projeto", "", tipo.Id, "PROP-1", 1000m, 2000m,
+            [new GerenteDoProjetoInput(tipoTecnico, tecnico.Id), new GerenteDoProjetoInput(tipoPrincipal, principal.Id)]));
+
+        Assert.Equal(principal.Id, dto.GerenteResponsavelId);
+        Assert.Equal("PROP-1", dto.CodigoProposta);
+        Assert.Equal(7, tipo.UltimoNumero);
+        _projetoGerenteRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ProjetoGerente>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_SemGerenteObrigatorio_ShouldThrowCampoInvalido()
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var gerente = NovoGerente();
+        var tipoObrigatorio = Guid.NewGuid();
+        var tipoOpcional = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoObrigatorio, true), (tipoOpcional, false));
+        _tipoGerenteRepositoryMock.Setup(r => r.GetByIdAsync(tipoObrigatorio, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TipoGerente.Create(OrganizacaoId, "Gerente de Projeto"));
+
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() => CriarService().CreateAsync(new CriarProjetoCommand(
+            conta.Id, "PF00001", "Projeto", "", tipo.Id, null, 1000m, 2000m, [new GerenteDoProjetoInput(tipoOpcional, gerente.Id)])));
+
+        Assert.Equal("Gerentes", excecao.Campo);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ComTipoQueNaoControlaCustoEVenda_ShouldIgnorarValores()
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var gerente = NovoGerente();
+        var tipoGerenteId = Guid.NewGuid();
+        var tipo = ConfigurarTipo(false, (tipoGerenteId, true));
+
+        var dto = await CriarService().CreateAsync(new CriarProjetoCommand(
+            conta.Id, "AMS-1", "Projeto", "", tipo.Id, null, 1000m, 2000m, [new GerenteDoProjetoInput(tipoGerenteId, gerente.Id)]));
+
+        Assert.False(dto.ControlaCustoEVenda);
+        Assert.Null(dto.CustoComercialPlanejado);
+        Assert.Null(dto.ValorVenda);
+        Assert.Null(dto.MargemPlanejada);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ComTipoQueControlaCustoEVendaSemValores_ShouldThrowCampoInvalido()
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var gerente = NovoGerente();
+        var tipoGerenteId = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoGerenteId, true));
+
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() => CriarService().CreateAsync(new CriarProjetoCommand(
+            conta.Id, "PF-1", "Projeto", "", tipo.Id, null, null, null, [new GerenteDoProjetoInput(tipoGerenteId, gerente.Id)])));
+
+        Assert.Equal("CustoComercialPlanejado", excecao.Campo);
+    }
+
+    [Fact]
+    public async Task ListarEquipeAsync_ComoGestorQueEGerenteSecundario_ShouldListar()
+    {
+        var projeto = ConfigurarProjeto();
+        var outroGestor = Guid.NewGuid();
+        _projetoGerenteRepositoryMock.Setup(r => r.ParceiroEhGerenteAsync(projeto.Id, outroGestor, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var equipe = await CriarService(PerfilUsuario.Gestor, outroGestor).ListarEquipeAsync(projeto.Id);
+
+        Assert.Empty(equipe);
+    }
+
+    [Fact]
+    public async Task EnviarPropostaAsync_ComoGestorDeOutroProjeto_ShouldThrowAcessoNegado()
+    {
+        var projeto = ConfigurarProjeto();
+
+        await Assert.ThrowsAsync<AcessoNegadoException>(() =>
+            CriarService(PerfilUsuario.Gestor, Guid.NewGuid()).EnviarPropostaAsync(projeto.Id, "proposta.pdf", [1, 2, 3]));
+    }
+
+    [Fact]
+    public async Task EnviarPropostaAsync_ComFormatoNaoAceito_ShouldThrowCampoInvalido()
+    {
+        var projeto = ConfigurarProjeto();
+
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() =>
+            CriarService().EnviarPropostaAsync(projeto.Id, "proposta.exe", [1, 2, 3]));
+
+        Assert.Equal("Arquivo", excecao.Campo);
+        _arquivoPropostaRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ArquivoProposta>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task EnviarPropostaAsync_ComArquivoValido_ShouldGravarComTipoDeConteudo()
+    {
+        var projeto = ConfigurarProjeto();
+
+        var dto = await CriarService().EnviarPropostaAsync(projeto.Id, "proposta.pdf", [1, 2, 3]);
+
+        Assert.Equal("application/pdf", dto.ContentType);
+        Assert.Equal(3, dto.Tamanho);
+        _arquivoPropostaRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ArquivoProposta>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
 }
+

@@ -59,6 +59,45 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.ToTable("apontamentos_projeto", (string)null);
                 });
 
+            modelBuilder.Entity("ActionOrange.Domain.Entities.ArquivoProposta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<byte[]>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OrganizacaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjetoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Tamanho")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacaoId");
+
+                    b.HasIndex("ProjetoId")
+                        .IsUnique();
+
+                    b.ToTable("arquivos_proposta", (string)null);
+                });
+
             modelBuilder.Entity("ActionOrange.Domain.Entities.Conta", b =>
                 {
                     b.Property<Guid>("Id")
@@ -233,7 +272,6 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<string>("Cep")
-                        .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("cep");
@@ -274,7 +312,6 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasColumnType("character varying(40)");
 
                     b.Property<string>("Telefone")
-                        .IsRequired()
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)")
                         .HasColumnName("telefone");
@@ -406,10 +443,14 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("CodigoProposta")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<Guid>("ContaId")
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("CustoComercialPlanejado")
+                    b.Property<decimal?>("CustoComercialPlanejado")
                         .HasColumnType("numeric(16,2)");
 
                     b.Property<string>("Descricao")
@@ -420,10 +461,10 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.Property<Guid>("GerenteResponsavelId")
                         .HasColumnType("uuid");
 
-                    b.Property<decimal>("Impostos")
+                    b.Property<decimal?>("Impostos")
                         .HasColumnType("numeric(16,2)");
 
-                    b.Property<decimal>("MargemPlanejada")
+                    b.Property<decimal?>("MargemPlanejada")
                         .HasColumnType("numeric(16,2)");
 
                     b.Property<string>("Nome")
@@ -434,12 +475,10 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.Property<Guid>("OrganizacaoId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("TipoProjeto")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                    b.Property<Guid>("TipoDeProjetoId")
+                        .HasColumnType("uuid");
 
-                    b.Property<decimal>("ValorVenda")
+                    b.Property<decimal?>("ValorVenda")
                         .HasColumnType("numeric(16,2)");
 
                     b.HasKey("Id");
@@ -448,10 +487,122 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
 
                     b.HasIndex("OrganizacaoId");
 
+                    b.HasIndex("TipoDeProjetoId");
+
                     b.HasIndex("OrganizacaoId", "CodigoProjeto")
                         .IsUnique();
 
                     b.ToTable("projetos", (string)null);
+                });
+
+            modelBuilder.Entity("ActionOrange.Domain.Entities.ProjetoGerente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrganizacaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ParceiroId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjetoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TipoGerenteId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacaoId");
+
+                    b.HasIndex("ParceiroId");
+
+                    b.HasIndex("ProjetoId", "TipoGerenteId")
+                        .IsUnique();
+
+                    b.ToTable("projetos_gerentes", (string)null);
+                });
+
+            modelBuilder.Entity("ActionOrange.Domain.Entities.TipoDeProjeto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ControlaCustoEVenda")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("OrganizacaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sigla")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<int>("UltimoNumero")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacaoId", "Nome");
+
+                    b.HasIndex("OrganizacaoId", "Sigla")
+                        .IsUnique();
+
+                    b.ToTable("tipos_projeto", (string)null);
+                });
+
+            modelBuilder.Entity("ActionOrange.Domain.Entities.TipoDeProjetoGerente", b =>
+                {
+                    b.Property<Guid>("TipoDeProjetoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TipoGerenteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Obrigatorio")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("TipoDeProjetoId", "TipoGerenteId");
+
+                    b.HasIndex("TipoGerenteId");
+
+                    b.ToTable("tipos_projeto_gerentes", (string)null);
+                });
+
+            modelBuilder.Entity("ActionOrange.Domain.Entities.TipoGerente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("OrganizacaoId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizacaoId", "Nome");
+
+                    b.ToTable("tipos_gerente", (string)null);
                 });
 
             modelBuilder.Entity("ActionOrange.Domain.Entities.Usuario", b =>
@@ -523,6 +674,20 @@ namespace ActionOrange.Infrastructure.Adapters.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("data_protection_keys", (string)null);
+                });
+
+            modelBuilder.Entity("ActionOrange.Domain.Entities.TipoDeProjetoGerente", b =>
+                {
+                    b.HasOne("ActionOrange.Domain.Entities.TipoDeProjeto", null)
+                        .WithMany("Gerentes")
+                        .HasForeignKey("TipoDeProjetoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ActionOrange.Domain.Entities.TipoDeProjeto", b =>
+                {
+                    b.Navigation("Gerentes");
                 });
 #pragma warning restore 612, 618
         }

@@ -31,7 +31,11 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
             query = query.Where(x => x.ContaId == filtro.ContaId);
 
         if (filtro.GerenteResponsavelId is not null)
-            query = query.Where(x => x.GerenteResponsavelId == filtro.GerenteResponsavelId);
+        {
+            var gerenteId = filtro.GerenteResponsavelId;
+            query = query.Where(x => x.GerenteResponsavelId == gerenteId
+                || context.ProjetosGerentes.Any(g => g.ProjetoId == x.Id && g.ParceiroId == gerenteId));
+        }
 
         if (!string.IsNullOrWhiteSpace(filtro.Busca))
         {
@@ -52,5 +56,8 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
     }
 
     public async Task<bool> ExisteAtivoComGerenteAsync(Guid parceiroId, CancellationToken cancellationToken = default)
-        => await context.Projetos.AnyAsync(x => x.GerenteResponsavelId == parceiroId && x.Ativo, cancellationToken);
+        => await context.Projetos.AnyAsync(
+            x => x.Ativo && (x.GerenteResponsavelId == parceiroId
+                || context.ProjetosGerentes.Any(g => g.ProjetoId == x.Id && g.ParceiroId == parceiroId)),
+            cancellationToken);
 }

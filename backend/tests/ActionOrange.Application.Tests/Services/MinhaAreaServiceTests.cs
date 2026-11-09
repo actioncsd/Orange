@@ -51,7 +51,7 @@ public class MinhaAreaServiceTests
 
     private Projeto ConfigurarProjeto(Guid organizacaoId)
     {
-        var projeto = Projeto.Create(organizacaoId, Guid.NewGuid(), "PRJ", "Projeto", "Descrição", Guid.NewGuid(), TipoProjeto.Ams, 1000m, 2000m, 10m);
+        var projeto = Projeto.Create(organizacaoId, Guid.NewGuid(), "PRJ", "Projeto", "Descrição", Guid.NewGuid(), Guid.NewGuid(), null, true, 1000m, 2000m, 10m);
         _projetoRepositoryMock.Setup(r => r.GetByIdIgnorandoTenantAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         return projeto;
     }

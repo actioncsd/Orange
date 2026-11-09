@@ -36,8 +36,7 @@ public class AuthServiceTests
         _passwordHasherMock.Object, _sessaoMock.Object, _unitOfWorkMock.Object, _tenantContext, TestMapper.Create());
 
     private static CadastrarOrganizacaoCommand ComandoCadastro(string emailAdministrador = "admin@action.com", string senha = "SenhaForte123") => new(
-        "11444777000161", "Action", "Action Ltda", "Rua X", "Centro", "Sao Paulo", "01000000", "SP", "a@a.com", "11987654321", 10m,
-        "Admin", emailAdministrador, senha);
+        "11444777000161", "Action", "Admin", emailAdministrador, senha);
 
     private static Organizacao OrganizacaoComId(Guid id) => Organizacao.Restore(
         id, Cnpj.Create("11444777000161"),
@@ -172,9 +171,45 @@ public class AuthServiceTests
         _usuarioRepositoryMock.Setup(r => r.GetByEmailAsync("admin@action.com", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Usuario.Create("Admin", "admin@action.com", "hash"));
 
-        await Assert.ThrowsAsync<DomainException>(() => CriarService().CadastrarOrganizacaoAsync(ComandoCadastro()));
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() => CriarService().CadastrarOrganizacaoAsync(ComandoCadastro()));
 
+        Assert.Equal("EmailAdministrador", excecao.Campo);
         _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CadastrarOrganizacaoAsync_ComApenasOsDadosEssenciais_ShouldCriarOrganizacaoComPadroes()
+    {
+        _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash");
+        Organizacao? criada = null;
+        _organizacaoRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()))
+            .Callback<Organizacao, CancellationToken>((o, _) => criada = o);
+
+        await CriarService().CadastrarOrganizacaoAsync(ComandoCadastro());
+
+        Assert.NotNull(criada);
+        Assert.Equal("Action", criada!.Nome);
+        Assert.Equal("Action", criada.RazaoSocial);
+        Assert.Equal("admin@action.com", criada.Email.Value);
+        Assert.Equal(0m, criada.PercentualImposto);
+        Assert.Null(criada.Cep);
+        Assert.Null(criada.Telefone);
+    }
+
+    [Fact]
+    public async Task CadastrarOrganizacaoAsync_ComDadosOpcionais_ShouldAplicarOsInformados()
+    {
+        _passwordHasherMock.Setup(p => p.Hash("SenhaForte123")).Returns("hash");
+        Organizacao? criada = null;
+        _organizacaoRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()))
+            .Callback<Organizacao, CancellationToken>((o, _) => criada = o);
+        var comando = ComandoCadastro() with { Cep = "01000000", Telefone = "11987654321", PercentualImposto = 7.5m, RazaoSocial = "Action Ltda" };
+
+        await CriarService().CadastrarOrganizacaoAsync(comando);
+
+        Assert.Equal("Action Ltda", criada!.RazaoSocial);
+        Assert.Equal("01.000-000", criada.Cep!.Value);
+        Assert.Equal(7.5m, criada.PercentualImposto);
     }
 
     [Fact]
@@ -182,8 +217,9 @@ public class AuthServiceTests
     {
         _organizacaoRepositoryMock.Setup(r => r.ExisteComCnpjAsync("11444777000161", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        await Assert.ThrowsAsync<DomainException>(() => CriarService().CadastrarOrganizacaoAsync(ComandoCadastro()));
+        var excecaoCnpj = await Assert.ThrowsAsync<CampoInvalidoException>(() => CriarService().CadastrarOrganizacaoAsync(ComandoCadastro()));
 
+        Assert.Equal("Cnpj", excecaoCnpj.Campo);
         _organizacaoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Organizacao>(), It.IsAny<CancellationToken>()), Times.Never);
         _usuarioRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Usuario>(), It.IsAny<CancellationToken>()), Times.Never);
     }

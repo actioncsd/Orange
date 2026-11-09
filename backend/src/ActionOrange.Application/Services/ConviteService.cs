@@ -17,6 +17,7 @@ public class ConviteService(
     IConviteRepository conviteRepository,
     IOrganizacaoRepository organizacaoRepository,
     IProjetoRepository projetoRepository,
+    IProjetoGerenteRepository projetoGerenteRepository,
     IParceiroRepository parceiroRepository,
     IUsuarioRepository usuarioRepository,
     IPlanejamentoProjetoRepository planejamentoRepository,
@@ -102,9 +103,12 @@ public class ConviteService(
             .ToDictionary(p => p.Id);
 
         // Gestor só enxerga convites dos projetos que gerencia.
-        var projetosDoGestor = EhGestor
-            ? projetos.Values.Where(p => p.GerenteResponsavelId == tenantContext.ParceiroId).Select(p => p.Id).ToList()
+        var idsGerenciados = EhGestor
+            ? (await projetoGerenteRepository.ListarProjetosDoGerenteAsync(tenantContext.ParceiroId ?? Guid.Empty, cancellationToken)).ToHashSet()
             : null;
+        var projetosDoGestor = idsGerenciados is null
+            ? null
+            : projetos.Values.Where(p => idsGerenciados.Contains(p.Id) || p.GerenteResponsavelId == tenantContext.ParceiroId).Select(p => p.Id).ToList();
 
         var filtro = new FiltroConvite(query.ProjetoId, projetosDoGestor, query.ApenasPendentes ? StatusConvite.Pendente : null);
         var convites = await conviteRepository.SearchAsync(filtro, cancellationToken);
@@ -171,6 +175,11 @@ public class ConviteService(
 
     private bool EhGestor => tenantContext.Perfil == PerfilUsuario.Gestor;
 
+    private async Task<bool> EhGerenteDoProjetoAsync(Projeto projeto, CancellationToken cancellationToken)
+        => tenantContext.ParceiroId is { } parceiroId
+            && (projeto.GerenteResponsavelId == parceiroId
+                || await projetoGerenteRepository.ParceiroEhGerenteAsync(projeto.Id, parceiroId, cancellationToken));
+
     private async Task<Projeto?> ObterProjetoAutorizadoParaConviteAsync(CondicoesDoConvite condicoes, CancellationToken cancellationToken)
     {
         Projeto? projeto = null;
@@ -188,7 +197,7 @@ public class ConviteService(
             return projeto;
 
         // Gestor monta só a equipe dos próprios projetos e não concede perfis de gestão.
-        if (projeto is null || projeto.GerenteResponsavelId != tenantContext.ParceiroId)
+        if (projeto is null || !await EhGerenteDoProjetoAsync(projeto, cancellationToken))
             throw new AcessoNegadoException("Gestores só podem convidar para projetos que gerenciam.");
 
         if (condicoes.Perfil != PerfilUsuario.Colaborador)
@@ -327,7 +336,7 @@ public class ConviteService(
 
         var projeto = convite.ProjetoId is { } projetoId ? await projetoRepository.GetByIdAsync(projetoId, cancellationToken) : null;
 
-        if (EhGestor && (projeto is null || projeto.GerenteResponsavelId != tenantContext.ParceiroId))
+        if (EhGestor && (projeto is null || !await EhGerenteDoProjetoAsync(projeto, cancellationToken)))
             throw new AcessoNegadoException("Gestores só podem gerenciar convites dos projetos que gerenciam.");
 
         return (convite, projeto);

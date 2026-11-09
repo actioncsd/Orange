@@ -19,6 +19,12 @@ public interface IProjetoService
 
     Task<ProjetoDetalheDto> ObterAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<ArquivoPropostaDto> EnviarPropostaAsync(Guid projetoId, string nomeArquivo, byte[] conteudo, CancellationToken cancellationToken = default);
+
+    Task<ArquivoPropostaConteudoDto> ObterPropostaAsync(Guid projetoId, CancellationToken cancellationToken = default);
+
+    Task RemoverPropostaAsync(Guid projetoId, CancellationToken cancellationToken = default);
+
     // Equipe do projeto: Administrador da organização ou o gerente responsável pelo projeto.
     Task<IReadOnlyList<AlocacaoEquipeDto>> ListarEquipeAsync(Guid projetoId, CancellationToken cancellationToken = default);
 

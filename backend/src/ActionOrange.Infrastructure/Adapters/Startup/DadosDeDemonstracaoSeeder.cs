@@ -105,11 +105,16 @@ public static class DadosDeDemonstracaoSeeder
                 "Mercato Varejo", "Mercato Comércio Varejista S.A.", "Rua das Palmeiras, 320", "Centro",
                 "Campinas", "13010-000", "SP", "financeiro@mercato.com.br", "19 3232-4545"));
 
+        var tipoGerente = TipoGerente.Create(organizacao.Id, "Gerente de Projeto");
+        var tipoDeProjeto = TipoDeProjeto.Create(
+            organizacao.Id, "Projeto Fechado", "PF", controlaCustoEVenda: true, [(tipoGerente.Id, true)]);
+
         var projeto = Projeto.Create(
             organizacao.Id, conta.Id, "ORA-001", "Portal do Cliente",
             "Portal de autoatendimento para os clientes do varejo.", gerente.Id,
-            TipoProjeto.ProjetoFechado, custoComercialPlanejado: 40000, valorVenda: 80000,
+            tipoDeProjeto.Id, codigoProposta: null, controlaCustoEVenda: true, custoComercialPlanejado: 40000, valorVenda: 80000,
             percentualImpostoOrganizacao: organizacao.PercentualImposto);
+        var projetoGerente = ProjetoGerente.Create(organizacao.Id, projeto.Id, tipoGerente.Id, gerente.Id);
 
         var planejamento = PlanejamentoProjeto.Create(organizacao.Id, projeto.Id, desenvolvedor.Id, 160, desenvolvedor.CustoHora);
 
@@ -124,7 +129,10 @@ public static class DadosDeDemonstracaoSeeder
         await context.Organizacoes.AddAsync(organizacao, cancellationToken);
         await context.Parceiros.AddRangeAsync([administradora, desenvolvedor, gerente], cancellationToken);
         await context.Contas.AddAsync(conta, cancellationToken);
+        await context.TiposGerente.AddAsync(tipoGerente, cancellationToken);
+        await context.TiposDeProjeto.AddAsync(tipoDeProjeto, cancellationToken);
         await context.Projetos.AddAsync(projeto, cancellationToken);
+        await context.ProjetosGerentes.AddAsync(projetoGerente, cancellationToken);
         await context.PlanejamentosProjeto.AddAsync(planejamento, cancellationToken);
         await context.ApontamentosProjeto.AddRangeAsync(apontamentos, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
@@ -163,11 +171,16 @@ public static class DadosDeDemonstracaoSeeder
                 "Clínica Aurora", "Clínica Aurora Saúde Ltda", "Av. Beira Mar, 780", "Agronômica",
                 "Florianópolis", "88015-700", "SC", "contato@clinicaaurora.com.br", "48 3222-8899"));
 
+        var tipoGerente = TipoGerente.Create(organizacao.Id, "Gerente de Projeto");
+        var tipoDeProjeto = TipoDeProjeto.Create(
+            organizacao.Id, "Time e Material", "TM", controlaCustoEVenda: true, [(tipoGerente.Id, true)]);
+
         var projeto = Projeto.Create(
             organizacao.Id, conta.Id, "NIM-001", "App de Agendamento",
             "Aplicativo de agendamento de consultas com integração ao prontuário.", gestor.Id,
-            TipoProjeto.TeM, custoComercialPlanejado: 20000, valorVenda: 45000,
+            tipoDeProjeto.Id, codigoProposta: null, controlaCustoEVenda: true, custoComercialPlanejado: 20000, valorVenda: 45000,
             percentualImpostoOrganizacao: organizacao.PercentualImposto);
+        var projetoGerente = ProjetoGerente.Create(organizacao.Id, projeto.Id, tipoGerente.Id, gestor.Id);
 
         var planejamento = PlanejamentoProjeto.Create(organizacao.Id, projeto.Id, gestor.Id, 80, gestor.CustoHora);
 
@@ -181,7 +194,10 @@ public static class DadosDeDemonstracaoSeeder
         await context.Organizacoes.AddAsync(organizacao, cancellationToken);
         await context.Parceiros.AddRangeAsync([administradora, gestor], cancellationToken);
         await context.Contas.AddAsync(conta, cancellationToken);
+        await context.TiposGerente.AddAsync(tipoGerente, cancellationToken);
+        await context.TiposDeProjeto.AddAsync(tipoDeProjeto, cancellationToken);
         await context.Projetos.AddAsync(projeto, cancellationToken);
+        await context.ProjetosGerentes.AddAsync(projetoGerente, cancellationToken);
         await context.PlanejamentosProjeto.AddAsync(planejamento, cancellationToken);
         await context.ApontamentosProjeto.AddRangeAsync(apontamentos, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);

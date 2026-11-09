@@ -11,7 +11,7 @@ namespace ActionOrange.Api.Adapters.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService) : ApiControllerBase
 {
     // Login e cadastro não têm sessão para proteger com antiforgery: dependem do corpo JSON (que exige preflight de CORS
     // entre origens), do SameSite do cookie e do limite de tentativas.
@@ -41,6 +41,10 @@ public class AuthController(IAuthService authService) : ControllerBase
         {
             var resultado = await authService.CadastrarOrganizacaoAsync(comando, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, resultado);
+        }
+        catch (CampoInvalidoException ex)
+        {
+            return CampoInvalido(ex);
         }
         catch (DomainException ex)
         {

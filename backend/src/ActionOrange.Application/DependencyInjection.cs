@@ -21,6 +21,9 @@ public static class DependencyInjection
         services.AddScoped<IContaService, ContaService>();
         services.AddScoped<IEquipeService, EquipeService>();
         services.AddScoped<IProjetoService, ProjetoService>();
+        services.AddScoped<ITipoGerenteService, TipoGerenteService>();
+        services.AddScoped<ITipoDeProjetoService, TipoDeProjetoService>();
+        services.AddScoped<IVinculoService, VinculoService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IRelatorioService, RelatorioService>();

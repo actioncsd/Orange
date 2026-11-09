@@ -22,6 +22,11 @@ public static class DependencyInjection
         services.AddScoped<IContaRepository, ContaRepository>();
         services.AddScoped<IParceiroRepository, ParceiroRepository>();
         services.AddScoped<IProjetoRepository, ProjetoRepository>();
+        services.AddScoped<ITipoGerenteRepository, TipoGerenteRepository>();
+        services.AddScoped<ITipoDeProjetoRepository, TipoDeProjetoRepository>();
+        services.AddScoped<IProjetoGerenteRepository, ProjetoGerenteRepository>();
+        services.AddScoped<IArquivoPropostaRepository, ArquivoPropostaRepository>();
+        services.AddScoped<IVinculoRepository, VinculoRepository>();
         services.AddScoped<IPlanejamentoProjetoRepository, PlanejamentoProjetoRepository>();
         services.AddScoped<IApontamentoProjetoRepository, ApontamentoProjetoRepository>();
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();

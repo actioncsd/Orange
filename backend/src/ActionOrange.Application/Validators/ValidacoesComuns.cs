@@ -35,6 +35,14 @@ public static class ValidacoesComuns
         regra.NotEmpty().WithMessage("Senha é obrigatória.")
             .MinimumLength(8).WithMessage("A senha deve ter no mínimo 8 caracteres.");
 
+    public static IRuleBuilderOptions<T, string> CodigoDoProjeto<T>(this IRuleBuilder<T, string> regra) =>
+        regra.NotEmpty().WithMessage("Código é obrigatório.")
+            .Matches("^[A-Za-z0-9-]{1,20}$").WithMessage("Código deve ter até 20 caracteres, apenas letras, números e hífen.");
+
+    public static IRuleBuilderOptions<T, string> SiglaDoTipo<T>(this IRuleBuilder<T, string> regra) =>
+        regra.NotEmpty().WithMessage("Sigla é obrigatória.")
+            .Matches("^[A-Za-z]{2,4}$").WithMessage("Sigla deve ter de 2 a 4 letras.");
+
     private static bool EhCnpjValido(string valor) => TentarCriar(() => Domain.ValueObjects.Cnpj.Create(valor));
     private static bool EhCpfValido(string valor) => TentarCriar(() => Domain.ValueObjects.Cpf.Create(valor));
     private static bool EhEmailValido(string valor) => TentarCriar(() => Domain.ValueObjects.Email.Create(valor));

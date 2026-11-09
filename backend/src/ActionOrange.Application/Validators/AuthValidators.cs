@@ -60,18 +60,18 @@ public class CadastrarOrganizacaoCommandValidator : AbstractValidator<CadastrarO
     public CadastrarOrganizacaoCommandValidator()
     {
         RuleFor(x => x.Cnpj).Cnpj();
-        RuleFor(x => x.Nome).NotEmpty().MaximumLength(40);
-        RuleFor(x => x.RazaoSocial).NotEmpty().MaximumLength(40);
-        RuleFor(x => x.Endereco).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.Bairro).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.Cidade).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.Cep).Cep();
-        RuleFor(x => x.Uf).Uf();
-        RuleFor(x => x.Email).Email();
-        RuleFor(x => x.Telefone).Telefone();
-        RuleFor(x => x.PercentualImposto).InclusiveBetween(0, 100).WithMessage("Percentual de imposto deve estar entre 0 e 100.");
-        RuleFor(x => x.NomeAdministrador).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.Nome).NotEmpty().WithMessage("Nome da organização é obrigatório.").MaximumLength(40);
+        RuleFor(x => x.NomeAdministrador).NotEmpty().WithMessage("Nome é obrigatório.").MaximumLength(60);
         RuleFor(x => x.EmailAdministrador).Email();
         RuleFor(x => x.Senha).Senha();
+        RuleFor(x => x.RazaoSocial!).MaximumLength(40).When(x => !string.IsNullOrWhiteSpace(x.RazaoSocial));
+        RuleFor(x => x.Endereco!).MaximumLength(50).When(x => !string.IsNullOrWhiteSpace(x.Endereco));
+        RuleFor(x => x.Bairro!).MaximumLength(20).When(x => !string.IsNullOrWhiteSpace(x.Bairro));
+        RuleFor(x => x.Cidade!).MaximumLength(20).When(x => !string.IsNullOrWhiteSpace(x.Cidade));
+        RuleFor(x => x.Cep!).Cep().When(x => !string.IsNullOrWhiteSpace(x.Cep));
+        RuleFor(x => x.Uf!).Uf().When(x => !string.IsNullOrWhiteSpace(x.Uf));
+        RuleFor(x => x.Email!).Email().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Telefone!).Telefone().When(x => !string.IsNullOrWhiteSpace(x.Telefone));
+        RuleFor(x => x.PercentualImposto).InclusiveBetween(0m, 100m).WithMessage("Percentual de imposto deve estar entre 0 e 100.");
     }
 }

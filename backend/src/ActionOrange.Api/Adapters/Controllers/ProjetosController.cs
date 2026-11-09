@@ -3,6 +3,8 @@ using ActionOrange.Api.Adapters.Security;
 using ActionOrange.Application.Commands;
 using ActionOrange.Application.Ports.Inbound;
 using ActionOrange.Application.Queries;
+using ActionOrange.Domain.Entities;
+using ActionOrange.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,6 +16,8 @@ namespace ActionOrange.Api.Adapters.Controllers;
 [Authorize(Roles = Perfis.AdministradorOuGestor)]
 public class ProjetosController(IProjetoService projetoService) : ApiControllerBase
 {
+    private const long TamanhoMaximoDaRequisicao = ArquivoProposta.TamanhoMaximoBytes + 1024 * 1024;
+
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] ProjetosQuery query, CancellationToken cancellationToken)
         => Ok(await projetoService.SearchAsync(new BuscarProjetosQuery(query.ContaId, query.Busca, query.Ativo), cancellationToken));
@@ -45,6 +49,39 @@ public class ProjetosController(IProjetoService projetoService) : ApiControllerB
     [Authorize(Roles = Perfis.Administrador)]
     public Task<IActionResult> Inativar(Guid id, CancellationToken cancellationToken)
         => Executar(async () => Ok(await projetoService.InativarAsync(id, cancellationToken)));
+
+    [HttpPut("{id:guid}/proposta")]
+    [RequestSizeLimit(TamanhoMaximoDaRequisicao)]
+    public Task<IActionResult> EnviarProposta(Guid id, IFormFile? arquivo, CancellationToken cancellationToken)
+        => Executar(async () =>
+        {
+            if (arquivo is null || arquivo.Length == 0)
+                throw new CampoInvalidoException("Arquivo", "Selecione o arquivo da proposta.");
+
+            if (arquivo.Length > ArquivoProposta.TamanhoMaximoBytes)
+                throw new CampoInvalidoException("Arquivo", "O arquivo deve ter no máximo 10 MB.");
+
+            using var memoria = new MemoryStream();
+            await arquivo.CopyToAsync(memoria, cancellationToken);
+
+            return Ok(await projetoService.EnviarPropostaAsync(id, arquivo.FileName, memoria.ToArray(), cancellationToken));
+        });
+
+    [HttpGet("{id:guid}/proposta")]
+    public Task<IActionResult> BaixarProposta(Guid id, CancellationToken cancellationToken)
+        => Executar(async () =>
+        {
+            var arquivo = await projetoService.ObterPropostaAsync(id, cancellationToken);
+            return File(arquivo.Conteudo, arquivo.ContentType, arquivo.Nome);
+        });
+
+    [HttpDelete("{id:guid}/proposta")]
+    public Task<IActionResult> RemoverProposta(Guid id, CancellationToken cancellationToken)
+        => Executar(async () =>
+        {
+            await projetoService.RemoverPropostaAsync(id, cancellationToken);
+            return NoContent();
+        });
 
     // Equipe do projeto: o serviço confere se o Gestor é o gerente responsável.
     [HttpGet("{projetoId:guid}/equipe")]

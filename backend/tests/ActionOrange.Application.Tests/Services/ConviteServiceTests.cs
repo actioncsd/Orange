@@ -17,6 +17,7 @@ public class ConviteServiceTests
     private readonly Mock<IConviteRepository> _conviteRepositoryMock = new();
     private readonly Mock<IOrganizacaoRepository> _organizacaoRepositoryMock = new();
     private readonly Mock<IProjetoRepository> _projetoRepositoryMock = new();
+    private readonly Mock<IProjetoGerenteRepository> _projetoGerenteRepositoryMock = new();
     private readonly Mock<IParceiroRepository> _parceiroRepositoryMock = new();
     private readonly Mock<IUsuarioRepository> _usuarioRepositoryMock = new();
     private readonly Mock<IPlanejamentoProjetoRepository> _planejamentoRepositoryMock = new();
@@ -47,7 +48,7 @@ public class ConviteServiceTests
     }
 
     private ConviteService CriarService() => new(
-        _conviteRepositoryMock.Object, _organizacaoRepositoryMock.Object, _projetoRepositoryMock.Object,
+        _conviteRepositoryMock.Object, _organizacaoRepositoryMock.Object, _projetoRepositoryMock.Object, _projetoGerenteRepositoryMock.Object,
         _parceiroRepositoryMock.Object, _usuarioRepositoryMock.Object, _planejamentoRepositoryMock.Object,
         _passwordHasherMock.Object, _sessaoMock.Object, _secureTokenGeneratorMock.Object, _emailSenderMock.Object,
         _dateProviderMock.Object, _unitOfWorkMock.Object, _tenantContext,
@@ -56,7 +57,7 @@ public class ConviteServiceTests
     private Projeto ConfigurarProjeto(Guid? gerenteId = null)
     {
         var projeto = Projeto.Create(
-            OrganizacaoId, Guid.NewGuid(), "PRJ-2026", "Projeto Mobile", "Descrição", gerenteId ?? Guid.NewGuid(), TipoProjeto.Ams, 1000m, 2000m, 10m);
+            OrganizacaoId, Guid.NewGuid(), "PRJ-2026", "Projeto Mobile", "Descrição", gerenteId ?? Guid.NewGuid(), Guid.NewGuid(), null, true, 1000m, 2000m, 10m);
         _projetoRepositoryMock.Setup(r => r.GetByIdAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         _projetoRepositoryMock.Setup(r => r.GetByIdIgnorandoTenantAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
         return projeto;

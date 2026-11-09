@@ -85,9 +85,12 @@ public class IsolamentoTenantTests(CustomWebApplicationFactory factory) : IClass
         var gerenteB = await TestAuthHelper.CriarGerenteAsync(factory, adminB);
         var contaBId = (await contaB.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
-        var projetoA = await adminA.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaA, gerenteA, codigo));
-        var projetoB = await adminB.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaBId, gerenteB, codigo));
-        var projetoRepetidoNaA = await adminA.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaA, gerenteA, codigo));
+        var (tipoA, tipoGerenteA) = await TestAuthHelper.ObterTiposAsync(adminA);
+        var (tipoB, tipoGerenteB) = await TestAuthHelper.ObterTiposAsync(adminB);
+
+        var projetoA = await adminA.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaA, gerenteA, tipoA, tipoGerenteA, codigo));
+        var projetoB = await adminB.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaBId, gerenteB, tipoB, tipoGerenteB, codigo));
+        var projetoRepetidoNaA = await adminA.PostAsJsonAsync("/api/projetos", TestAuthHelper.ProjetoRequest(contaA, gerenteA, tipoA, tipoGerenteA, codigo));
 
         // A mesma empresa pode ser cliente de várias organizações, mas só é cadastrada uma vez em cada uma.
         Assert.Equal(HttpStatusCode.Created, contaB.StatusCode);

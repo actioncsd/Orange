@@ -8,13 +8,14 @@ public class CriarProjetoCommandValidator : AbstractValidator<CriarProjetoComman
     public CriarProjetoCommandValidator()
     {
         RuleFor(x => x.ContaId).NotEmpty().WithMessage("Conta é obrigatória.");
-        RuleFor(x => x.CodigoProjeto).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.Nome).NotEmpty().MaximumLength(40);
+        RuleFor(x => x.CodigoProjeto).CodigoDoProjeto();
+        RuleFor(x => x.Nome).NotEmpty().WithMessage("Nome é obrigatório.").MaximumLength(40);
         RuleFor(x => x.Descricao).MaximumLength(100);
-        RuleFor(x => x.GerenteResponsavelId).NotEmpty().WithMessage("Gerente responsável é obrigatório.");
-        RuleFor(x => x.TipoProjeto).IsInEnum();
-        RuleFor(x => x.CustoComercialPlanejado).GreaterThanOrEqualTo(0);
-        RuleFor(x => x.ValorVenda).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.TipoDeProjetoId).NotEmpty().WithMessage("Tipo de projeto é obrigatório.");
+        RuleFor(x => x.CodigoProposta).MaximumLength(30);
+        RuleFor(x => x.Gerentes).NotEmpty().WithMessage("Informe ao menos um gerente.");
+        RuleFor(x => x.CustoComercialPlanejado).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x.ValorVenda).GreaterThanOrEqualTo(0m);
     }
 }
 
@@ -22,13 +23,14 @@ public class AtualizarProjetoCommandValidator : AbstractValidator<AtualizarProje
 {
     public AtualizarProjetoCommandValidator()
     {
-        RuleFor(x => x.CodigoProjeto).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.Nome).NotEmpty().MaximumLength(40);
+        RuleFor(x => x.CodigoProjeto).CodigoDoProjeto();
+        RuleFor(x => x.Nome).NotEmpty().WithMessage("Nome é obrigatório.").MaximumLength(40);
         RuleFor(x => x.Descricao).MaximumLength(100);
-        RuleFor(x => x.GerenteResponsavelId).NotEmpty().WithMessage("Gerente responsável é obrigatório.");
-        RuleFor(x => x.TipoProjeto).IsInEnum();
-        RuleFor(x => x.CustoComercialPlanejado).GreaterThanOrEqualTo(0);
-        RuleFor(x => x.ValorVenda).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.TipoDeProjetoId).NotEmpty().WithMessage("Tipo de projeto é obrigatório.");
+        RuleFor(x => x.CodigoProposta).MaximumLength(30);
+        RuleFor(x => x.Gerentes).NotEmpty().WithMessage("Informe ao menos um gerente.");
+        RuleFor(x => x.CustoComercialPlanejado).GreaterThanOrEqualTo(0m);
+        RuleFor(x => x.ValorVenda).GreaterThanOrEqualTo(0m);
     }
 }
 

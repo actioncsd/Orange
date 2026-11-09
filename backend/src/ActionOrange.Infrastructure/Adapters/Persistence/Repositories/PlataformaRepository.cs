@@ -97,7 +97,7 @@ public class PlataformaRepository(AppDbContext context) : IPlataformaRepository
             {
                 var contagem = membros.GetValueOrDefault(o.Id);
                 return new ResumoOrganizacaoPlataforma(
-                    o.Id, o.Nome, o.RazaoSocial, o.Cnpj.Value, o.Email.Value, o.Telefone.Value, o.Cidade, o.Uf, o.Ativo,
+                    o.Id, o.Nome, o.RazaoSocial, o.Cnpj.Value, o.Email.Value, o.Telefone == null ? string.Empty : o.Telefone.Value, o.Cidade, o.Uf, o.Ativo,
                     contagem?.Membros ?? 0, contagem?.Administradores ?? 0, projetosAtivos.GetValueOrDefault(o.Id),
                     ultimosApontamentos.TryGetValue(o.Id, out var ultimo) ? ultimo : null);
             })

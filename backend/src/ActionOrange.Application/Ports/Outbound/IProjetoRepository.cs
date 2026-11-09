@@ -2,7 +2,7 @@ using ActionOrange.Domain.Entities;
 
 namespace ActionOrange.Application.Ports.Outbound;
 
-/// <param name="GerenteResponsavelId">Restringe aos projetos gerenciados por este membro (visão do Gestor).</param>
+/// <param name="GerenteResponsavelId">Restringe aos projetos em que este membro é um dos gerentes (visão do Gestor).</param>
 public record FiltroProjeto(Guid? ContaId, string? Busca, bool? Ativo, Guid? GerenteResponsavelId = null);
 
 public interface IProjetoRepository

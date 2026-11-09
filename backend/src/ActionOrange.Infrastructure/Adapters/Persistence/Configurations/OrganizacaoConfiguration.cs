@@ -27,8 +27,7 @@ public class OrganizacaoConfiguration : IEntityTypeConfiguration<Organizacao>
         builder.Property(x => x.Cep)
             .HasConversion(cep => cep.Value, value => Cep.Create(value))
             .HasColumnName("cep")
-            .HasMaxLength(10)
-            .IsRequired();
+            .HasMaxLength(10);
 
         builder.Property(x => x.Uf).HasMaxLength(2).IsRequired();
 
@@ -41,8 +40,7 @@ public class OrganizacaoConfiguration : IEntityTypeConfiguration<Organizacao>
         builder.Property(x => x.Telefone)
             .HasConversion(telefone => telefone.Value, value => Telefone.Create(value))
             .HasColumnName("telefone")
-            .HasMaxLength(15)
-            .IsRequired();
+            .HasMaxLength(15);
 
         builder.Property(x => x.PercentualImposto).HasColumnType("numeric(5,2)");
         builder.Property(x => x.Ativo).IsRequired();

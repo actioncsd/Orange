@@ -20,9 +20,20 @@ public abstract class ApiControllerBase : ControllerBase
         {
             return NotFound(new { error = ex.Message });
         }
+        catch (CampoInvalidoException ex)
+        {
+            return CampoInvalido(ex);
+        }
         catch (DomainException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
     }
+
+    protected IActionResult CampoInvalido(CampoInvalidoException ex)
+        => BadRequest(new ValidationProblemDetails(new Dictionary<string, string[]> { [ex.Campo] = [ex.Message] })
+        {
+            Title = "Dados inválidos.",
+            Status = StatusCodes.Status400BadRequest,
+        });
 }
