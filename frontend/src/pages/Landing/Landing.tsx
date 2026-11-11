@@ -54,7 +54,7 @@ export function Landing() {
             <span className={`${styles.marca} fw-semibold`}>Action Orange</span>
           </div>
           <nav className="d-flex align-items-center gap-2" aria-label="Acesso">
-            <Link to="/login" className="btn btn-outline-secondary">Entrar</Link>
+            <Link to="/login" className="btn btn-outline-primary">Entrar</Link>
             <Link to="/registrar" className="btn btn-primary">Criar conta</Link>
           </nav>
         </div>
@@ -93,7 +93,7 @@ export function Landing() {
           <div className="row row-cols-1 row-cols-md-3 g-3">
             {DESTAQUES.map(({ titulo, texto, Icon }) => (
               <div className="col" key={titulo}>
-                <div className="card border-0 shadow-sm h-100">
+                <div className="card shadow-sm h-100">
                   <div className="card-body">
                     <span className={`${styles.icone} d-inline-flex align-items-center justify-content-center rounded-3 text-bg-primary mb-3`}>
                       <Icon size={20} aria-hidden="true" />
@@ -112,7 +112,7 @@ export function Landing() {
           <ol className="row row-cols-1 row-cols-md-3 g-3 list-unstyled mb-0">
             {PASSOS.map((passo, indice) => (
               <li className="col" key={passo}>
-                <div className="card border-0 shadow-sm h-100">
+                <div className="card shadow-sm h-100">
                   <div className="card-body d-flex align-items-center gap-3">
                     <span className={`${styles.numero} d-inline-flex align-items-center justify-content-center rounded-circle text-bg-primary fw-semibold flex-shrink-0`}>
                       {indice + 1}
@@ -130,7 +130,7 @@ export function Landing() {
           <div className="row row-cols-1 row-cols-md-3 g-3">
             {PERFIS.map(({ nome, descricao }) => (
               <div className="col" key={nome}>
-                <div className="card border-0 shadow-sm h-100">
+                <div className="card shadow-sm h-100">
                   <div className="card-body">
                     <h3 className="h6">{nome}</h3>
                     <p className="text-muted mb-0">{descricao}</p>
