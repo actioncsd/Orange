@@ -3,6 +3,7 @@ import { AuthProvider } from './shared/context/AuthContext';
 import { ThemeProvider } from './shared/context/ThemeContext';
 import { ToastProvider } from './shared/context/ToastContext';
 import { ProtectedRoute } from './shared/routes/ProtectedRoute';
+import { RaizPublica } from './shared/routes/RaizPublica';
 import { AppLayout } from './layout/AppLayout/AppLayout';
 import { Login } from './pages/Login/Login';
 import { Registrar } from './pages/Registrar/Registrar';
@@ -26,6 +27,7 @@ function App() {
         <AuthProvider>
           <BrowserRouter>
             <Routes>
+              <Route path="/" element={<RaizPublica />} />
               <Route path="/login" element={<Login />} />
               <Route path="/registrar" element={<Registrar />} />
               <Route path="/convite" element={<AceitarConvite />} />
@@ -42,7 +44,7 @@ function App() {
                   </Route>
 
                   <Route element={<ProtectedRoute exigeOrganizacao />}>
-                    <Route path="/" element={<Apontamentos />} />
+                    <Route path="/apontamentos" element={<Apontamentos />} />
                     <Route path="/meus-projetos" element={<MeusProjetos />} />
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/relatorios" element={<Relatorios />} />
