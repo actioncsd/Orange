@@ -35,12 +35,12 @@ describe('RaizPublica', () => {
     expect(screen.getByRole('heading', { level: 1, name: TITULO_DA_LANDING })).toBeInTheDocument();
   });
 
-  it('should not show the landing page while the session is still loading', () => {
+  it('should show the landing page right away while the session is still loading', () => {
     useAuthMock.mockReturnValue({ usuario: null, isAuthenticated: false, carregando: true, ehAdminPlataforma: false });
 
     renderizar();
 
-    expect(screen.queryByRole('heading', { level: 1, name: TITULO_DA_LANDING })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: TITULO_DA_LANDING })).toBeInTheDocument();
   });
 
   it('should send a logged user straight to the start page without showing the landing page', () => {
