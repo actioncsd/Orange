@@ -103,20 +103,37 @@ const CAMPO_POR_PROPRIEDADE: Record<string, CampoCadastro> = {
   senha: 'senha',
 };
 
+const ehDuplicado = (mensagem: string) => /já existe|já (está )?cadastrad/i.test(mensagem);
+const ehObrigatorio = (mensagem: string) => /obrigat/i.test(mensagem);
+
+/**
+ * Traduz o erro que o servidor associou a um campo para as mensagens da tela. O e-mail e o CNPJ duplicados
+ * também chegam por aqui (o back devolve { errors: { EmailAdministrador | Cnpj: [...] } }).
+ */
 function erroDeValidacao(campo: CampoCadastro, mensagemServidor: string): ErroCampo {
+  if (ehObrigatorio(mensagemServidor)) return { mensagem: MSG_OBRIGATORIO };
+
   switch (campo) {
-    case 'cnpj': return { mensagem: MSG_CNPJ_INVALIDO };
+    case 'cnpj':
+      return { mensagem: ehDuplicado(mensagemServidor) ? MSG_CNPJ_JA_USADO : MSG_CNPJ_INVALIDO };
+    case 'emailAdministrador':
+      return ehDuplicado(mensagemServidor) ? { mensagem: MSG_EMAIL_JA_USADO, linkEntrar: true } : { mensagem: MSG_EMAIL_INVALIDO };
     case 'emailOrganizacao':
-    case 'emailAdministrador': return { mensagem: MSG_EMAIL_INVALIDO };
-    case 'senha': return { mensagem: MSG_SENHA_CURTA };
-    default: return { mensagem: mensagemServidor };
+      return { mensagem: MSG_EMAIL_INVALIDO };
+    case 'senha':
+      return { mensagem: MSG_SENHA_CURTA };
+    default:
+      return { mensagem: mensagemServidor };
   }
 }
 
-/** Regras de negócio rejeitadas pelo domínio chegam como { error: "..." }; descobre a qual campo se referem. */
+/**
+ * Regras de negócio sem campo associado chegam como { error: "..." }; descobre a qual campo se referem pelo texto.
+ * Hoje o back já devolve e-mail e CNPJ duplicados por campo; isto fica como rede de segurança.
+ */
 function erroDeDominio(mensagem: string): [CampoCadastro, ErroCampo] | null {
   const texto = mensagem.toLowerCase();
-  const duplicado = /já existe|já cadastrad/.test(texto);
+  const duplicado = ehDuplicado(texto);
 
   if (texto.includes('cnpj')) {
     return ['cnpj', { mensagem: duplicado ? MSG_CNPJ_JA_USADO : MSG_CNPJ_INVALIDO }];

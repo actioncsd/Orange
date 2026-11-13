@@ -78,8 +78,9 @@ describe('Registrar', () => {
   });
 
   it('should show the duplicated email under the email field with a login link and keep the values', async () => {
+    // Formato atual do back (CampoInvalidoException -> ValidationProblemDetails).
     vi.mocked(authService.cadastrarOrganizacao).mockRejectedValue(
-      erroHttp(400, { error: 'Já existe um usuário cadastrado com este email.' }),
+      erroHttp(400, { title: 'Dados inválidos.', errors: { EmailAdministrador: ['Este e-mail já está cadastrado.'] } }),
     );
 
     renderizar();
@@ -97,6 +98,20 @@ describe('Registrar', () => {
 
   it('should show the duplicated CNPJ under the CNPJ field', async () => {
     vi.mocked(authService.cadastrarOrganizacao).mockRejectedValue(
+      erroHttp(400, { title: 'Dados inválidos.', errors: { Cnpj: ['Já existe uma organização com este CNPJ.'] } }),
+    );
+
+    renderizar();
+    await preencherTudo();
+    await enviar();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('CNPJ')).toHaveAccessibleDescription('Já existe uma organização com este CNPJ.'),
+    );
+  });
+
+  it('should still place duplicates from the legacy { error } format on the right field', async () => {
+    vi.mocked(authService.cadastrarOrganizacao).mockRejectedValue(
       erroHttp(400, { error: 'Já existe uma organização cadastrada com este CNPJ.' }),
     );
 
@@ -109,9 +124,12 @@ describe('Registrar', () => {
     );
   });
 
-  it('should map validation problem details to the fields', async () => {
+  it('should map server validation errors to the screen messages', async () => {
     vi.mocked(authService.cadastrarOrganizacao).mockRejectedValue(
-      erroHttp(400, { title: 'Dados inválidos.', errors: { EmailAdministrador: ['Email inválido.'] } }),
+      erroHttp(400, {
+        title: 'Dados inválidos.',
+        errors: { EmailAdministrador: ['Email inválido.'], NomeAdministrador: ['Nome é obrigatório.'] },
+      }),
     );
 
     renderizar();
@@ -121,6 +139,9 @@ describe('Registrar', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Email do Administrador')).toHaveAccessibleDescription('Informe um e-mail válido.'),
     );
+    expect(screen.getByLabelText('Nome do Administrador')).toHaveAccessibleDescription('Campo obrigatório.');
+    // Sem erro geral: tudo foi associado a um campo.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('should submit only once on double click and show "Criando…"', async () => {
