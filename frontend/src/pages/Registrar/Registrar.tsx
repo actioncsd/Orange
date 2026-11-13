@@ -1,72 +1,83 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useRef, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../shared/components/Button/Button';
 import { PasswordInput } from '../../shared/components/PasswordInput/PasswordInput';
 import { authService } from '../../shared/services/authService';
 import { useAuth } from '../../shared/context/AuthContext';
-import { cnpjErrorMessage, maskCnpj } from '../../shared/utils/cnpj';
-import { emailErrorMessage } from '../../shared/utils/emailValidation';
+import { maskCnpj } from '../../shared/utils/cnpj';
+import {
+  VALORES_INICIAIS, interpretarErroDoServidor, primeiroCampoComErro, validarCampo, validarTodos,
+} from './cadastroValidacao';
+import type { CampoCadastro, ErrosCampos, FormState } from './cadastroValidacao';
 import styles from './Registrar.module.css';
 
-interface FormState {
-  cnpj: string;
-  nomeOrganizacao: string;
-  razaoSocial: string;
-  endereco: string;
-  bairro: string;
-  cidade: string;
-  cep: string;
-  uf: string;
-  emailOrganizacao: string;
-  telefone: string;
-  percentualImposto: string;
-  nomeAdministrador: string;
-  emailAdministrador: string;
-  senha: string;
-}
-
-const VALORES_INICIAIS: FormState = {
-  cnpj: '', nomeOrganizacao: '', razaoSocial: '', endereco: '', bairro: '', cidade: '', cep: '', uf: '',
-  emailOrganizacao: '', telefone: '', percentualImposto: '', nomeAdministrador: '', emailAdministrador: '', senha: '',
+const IDS: Record<CampoCadastro, string> = {
+  cnpj: 'reg-cnpj',
+  nomeOrganizacao: 'reg-nome',
+  razaoSocial: 'reg-razao',
+  endereco: 'reg-endereco',
+  bairro: 'reg-bairro',
+  cidade: 'reg-cidade',
+  cep: 'reg-cep',
+  uf: 'reg-uf',
+  emailOrganizacao: 'reg-email-org',
+  telefone: 'reg-telefone',
+  percentualImposto: 'reg-imposto',
+  nomeAdministrador: 'reg-nome-admin',
+  emailAdministrador: 'reg-email-admin',
+  senha: 'reg-senha',
 };
 
 export function Registrar() {
   const navigate = useNavigate();
   const { recarregarSessao } = useAuth();
   const [valores, setValores] = useState<FormState>(VALORES_INICIAIS);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erros, setErros] = useState<ErrosCampos>({});
+  const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  // O estado só atualiza na próxima renderização; a ref barra o segundo clique do duplo clique.
+  const enviandoRef = useRef(false);
 
-  function setCampo(nome: keyof FormState, valor: string) {
-    setValores((atual) => ({ ...atual, [nome]: valor }));
+  function setCampo(campo: CampoCadastro, valor: string) {
+    setValores((atual) => ({ ...atual, [campo]: valor }));
+    // O erro (inclusive o vindo do servidor) some assim que a pessoa começa a corrigir o campo.
+    setErros((atual) => {
+      if (!atual[campo]) return atual;
+      const { [campo]: _removido, ...restante } = atual;
+      return restante;
+    });
   }
 
-  function validar(): string | null {
-    const erroCnpj = cnpjErrorMessage(valores.cnpj);
-    if (erroCnpj) return `CNPJ: ${erroCnpj}`;
+  function validarAoSair(campo: CampoCadastro) {
+    const erro = validarCampo(campo, valores);
+    setErros((atual) => {
+      if (!erro && !atual[campo]) return atual;
+      const proximo = { ...atual };
+      if (erro) proximo[campo] = erro;
+      else delete proximo[campo];
+      return proximo;
+    });
+  }
 
-    const erroEmailOrg = emailErrorMessage(valores.emailOrganizacao);
-    if (erroEmailOrg) return `Email da organização: ${erroEmailOrg}`;
-
-    const erroEmailAdmin = emailErrorMessage(valores.emailAdministrador);
-    if (erroEmailAdmin) return `Email do administrador: ${erroEmailAdmin}`;
-
-    if (valores.senha.length < 8) return 'Senha deve ter no mínimo 8 caracteres.';
-
-    return null;
+  function focarPrimeiroErro(comErro: ErrosCampos) {
+    const campo = primeiroCampoComErro(comErro);
+    if (campo) document.getElementById(IDS[campo])?.focus();
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setErro(null);
+    if (enviandoRef.current) return;
 
-    const erroValidacao = validar();
-    if (erroValidacao) {
-      setErro(erroValidacao);
+    setErroGeral(null);
+    const errosLocais = validarTodos(valores);
+    if (Object.keys(errosLocais).length > 0) {
+      setErros(errosLocais);
+      focarPrimeiroErro(errosLocais);
       return;
     }
 
+    enviandoRef.current = true;
     setCarregando(true);
     try {
       await authService.cadastrarOrganizacao({
@@ -89,111 +100,117 @@ export function Registrar() {
       // O cadastro já abre a sessão do administrador na organização criada.
       await recarregarSessao();
       navigate('/', { replace: true });
-    } catch {
-      setErro('Não foi possível concluir o cadastro. Verifique os dados informados.');
-    } finally {
+    } catch (erro) {
+      const { campos, geral } = interpretarErroDoServidor(erro);
+      setErros(campos);
+      setErroGeral(geral);
+      // Os campos continuam preenchidos (inclusive a senha); só o foco vai para o primeiro erro.
       setCarregando(false);
+      enviandoRef.current = false;
+      // Espera o React exibir o erro e liberar o campo antes de focar.
+      setTimeout(() => focarPrimeiroErro(campos), 0);
     }
+  }
+
+  function dicaDoErro(campo: CampoCadastro) {
+    return erros[campo] ? `${IDS[campo]}-erro` : undefined;
+  }
+
+  function propsDoCampo(campo: CampoCadastro) {
+    return {
+      id: IDS[campo],
+      'aria-invalid': erros[campo] ? true : undefined,
+      'aria-describedby': dicaDoErro(campo),
+      'aria-required': true,
+      onBlur: () => validarAoSair(campo),
+    } as const;
+  }
+
+  function renderErro(campo: CampoCadastro) {
+    const erro = erros[campo];
+    if (!erro) return null;
+
+    return (
+      <div id={`${IDS[campo]}-erro`} className="text-danger small mt-1">
+        {erro.mensagem}
+        {erro.linkEntrar && <> <Link to="/login">Entrar</Link>?</>}
+      </div>
+    );
+  }
+
+  function classeDoCampo(campo: CampoCadastro) {
+    return erros[campo] ? 'form-control is-invalid' : 'form-control';
+  }
+
+  function renderTexto(
+    campo: CampoCadastro,
+    rotulo: string,
+    rotuloAcessivel: string,
+    extras: { type?: string; maxLength?: number; placeholder?: string; min?: string; max?: string; step?: string; transformar?: (v: string) => string } = {},
+  ): ReactNode {
+    const { transformar, ...atributos } = extras;
+    return (
+      <div>
+        <label className="form-label" htmlFor={IDS[campo]}>{rotulo}</label>
+        <input
+          {...propsDoCampo(campo)}
+          {...atributos}
+          aria-label={rotuloAcessivel}
+          className={classeDoCampo(campo)}
+          value={valores[campo]}
+          onChange={(e) => setCampo(campo, transformar ? transformar(e.target.value) : e.target.value)}
+        />
+        {renderErro(campo)}
+      </div>
+    );
   }
 
   return (
     <div className={`${styles.container} d-flex align-items-center justify-content-center p-3`}>
-      <form className="card shadow-sm border-0 p-4 p-sm-5" style={{ maxWidth: 680, width: '100%' }} onSubmit={handleSubmit}>
+      <form className="card shadow-sm border-0 p-4 p-sm-5" style={{ maxWidth: 680, width: '100%' }} onSubmit={handleSubmit} noValidate>
         <h1 className="h4">Criar organização</h1>
         <p className="text-muted small mb-4">Cadastre sua empresa e o primeiro administrador.</p>
 
         <fieldset className="border rounded-3 p-3 p-sm-4 mb-4">
           <legend className="float-none w-auto px-2 fs-6 text-muted">Organização</legend>
           <div className="row row-cols-1 row-cols-md-2 g-3">
-            <div>
-              <label className="form-label" htmlFor="reg-cnpj">CNPJ</label>
-              <input
-                id="reg-cnpj"
-                aria-label="CNPJ"
-                className="form-control"
-                value={valores.cnpj}
-                onChange={(e) => setCampo('cnpj', maskCnpj(e.target.value))}
-                maxLength={18}
-                placeholder="00.000.000/0000-00"
-                required
-              />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-nome">Nome</label>
-              <input id="reg-nome" aria-label="Nome da Organização" className="form-control" value={valores.nomeOrganizacao} onChange={(e) => setCampo('nomeOrganizacao', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-razao">Razão Social</label>
-              <input id="reg-razao" aria-label="Razão Social" className="form-control" value={valores.razaoSocial} onChange={(e) => setCampo('razaoSocial', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-endereco">Endereço</label>
-              <input id="reg-endereco" aria-label="Endereço" className="form-control" value={valores.endereco} onChange={(e) => setCampo('endereco', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-bairro">Bairro</label>
-              <input id="reg-bairro" aria-label="Bairro" className="form-control" value={valores.bairro} onChange={(e) => setCampo('bairro', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-cidade">Cidade</label>
-              <input id="reg-cidade" aria-label="Cidade" className="form-control" value={valores.cidade} onChange={(e) => setCampo('cidade', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-cep">CEP</label>
-              <input id="reg-cep" aria-label="CEP" className="form-control" value={valores.cep} onChange={(e) => setCampo('cep', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-uf">UF</label>
-              <input id="reg-uf" aria-label="UF" className="form-control" value={valores.uf} maxLength={2} onChange={(e) => setCampo('uf', e.target.value.toUpperCase())} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-email-org">Email</label>
-              <input id="reg-email-org" aria-label="Email da Organização" className="form-control" type="email" value={valores.emailOrganizacao} onChange={(e) => setCampo('emailOrganizacao', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-telefone">Telefone</label>
-              <input id="reg-telefone" aria-label="Telefone" className="form-control" value={valores.telefone} onChange={(e) => setCampo('telefone', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-imposto">% Imposto</label>
-              <input
-                id="reg-imposto"
-                aria-label="Percentual de Imposto"
-                className="form-control"
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={valores.percentualImposto}
-                onChange={(e) => setCampo('percentualImposto', e.target.value)}
-                required
-              />
-            </div>
+            {renderTexto('cnpj', 'CNPJ', 'CNPJ', { maxLength: 18, placeholder: '00.000.000/0000-00', transformar: maskCnpj })}
+            {renderTexto('nomeOrganizacao', 'Nome', 'Nome da Organização')}
+            {renderTexto('razaoSocial', 'Razão Social', 'Razão Social')}
+            {renderTexto('endereco', 'Endereço', 'Endereço')}
+            {renderTexto('bairro', 'Bairro', 'Bairro')}
+            {renderTexto('cidade', 'Cidade', 'Cidade')}
+            {renderTexto('cep', 'CEP', 'CEP')}
+            {renderTexto('uf', 'UF', 'UF', { maxLength: 2, transformar: (v) => v.toUpperCase() })}
+            {renderTexto('emailOrganizacao', 'Email', 'Email da Organização', { type: 'email' })}
+            {renderTexto('telefone', 'Telefone', 'Telefone')}
+            {renderTexto('percentualImposto', '% Imposto', 'Percentual de Imposto', { type: 'number', min: '0', max: '100', step: '0.01' })}
           </div>
         </fieldset>
 
         <fieldset className="border rounded-3 p-3 p-sm-4 mb-4">
           <legend className="float-none w-auto px-2 fs-6 text-muted">Administrador</legend>
           <div className="row row-cols-1 row-cols-md-2 g-3">
+            {renderTexto('nomeAdministrador', 'Nome', 'Nome do Administrador')}
+            {renderTexto('emailAdministrador', 'Email de acesso', 'Email do Administrador', { type: 'email' })}
             <div>
-              <label className="form-label" htmlFor="reg-nome-admin">Nome</label>
-              <input id="reg-nome-admin" aria-label="Nome do Administrador" className="form-control" value={valores.nomeAdministrador} onChange={(e) => setCampo('nomeAdministrador', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-email-admin">Email de acesso</label>
-              <input id="reg-email-admin" aria-label="Email do Administrador" className="form-control" type="email" value={valores.emailAdministrador} onChange={(e) => setCampo('emailAdministrador', e.target.value)} required />
-            </div>
-            <div>
-              <label className="form-label" htmlFor="reg-senha">Senha</label>
-              <PasswordInput id="reg-senha" aria-label="Senha do Administrador" minLength={8} value={valores.senha} onChange={(e) => setCampo('senha', e.target.value)} required />
+              <label className="form-label" htmlFor={IDS.senha}>Senha</label>
+              <PasswordInput
+                {...propsDoCampo('senha')}
+                aria-label="Senha do Administrador"
+                className={erros.senha ? 'is-invalid' : ''}
+                value={valores.senha}
+                onChange={(e) => setCampo('senha', e.target.value)}
+              />
+              {renderErro('senha')}
             </div>
           </div>
         </fieldset>
 
-        {erro && <p className="alert alert-danger py-2 small">{erro}</p>}
+        {erroGeral && <p role="alert" className="alert alert-danger py-2 small">{erroGeral}</p>}
 
         <Button type="submit" disabled={carregando}>
-          {carregando ? 'Criando...' : 'Criar organização'}
+          {carregando ? 'Criando…' : 'Criar conta'}
         </Button>
 
         <p className="text-center text-muted small mt-4 mb-0">
