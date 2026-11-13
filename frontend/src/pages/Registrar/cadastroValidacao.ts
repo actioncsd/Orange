@@ -2,21 +2,16 @@ import { isAxiosError } from 'axios';
 import { isValidCnpj } from '../../shared/utils/cnpj';
 import { isValidEmail } from '../../shared/utils/emailValidation';
 
+/**
+ * Cadastro simples (US-01B): só os 5 campos obrigatórios. Razão social, endereço, contato e % de imposto são
+ * completados depois em Organização; o back preenche os valores iniciais.
+ */
 export interface FormState {
-  cnpj: string;
-  nomeOrganizacao: string;
-  razaoSocial: string;
-  endereco: string;
-  bairro: string;
-  cidade: string;
-  cep: string;
-  uf: string;
-  emailOrganizacao: string;
-  telefone: string;
-  percentualImposto: string;
   nomeAdministrador: string;
   emailAdministrador: string;
   senha: string;
+  nomeOrganizacao: string;
+  cnpj: string;
 }
 
 export type CampoCadastro = keyof FormState;
@@ -35,38 +30,32 @@ export const MSG_EMAIL_JA_USADO = 'Este e-mail já está cadastrado.';
 export const MSG_CNPJ_INVALIDO = 'CNPJ inválido.';
 export const MSG_CNPJ_JA_USADO = 'Já existe uma organização com este CNPJ.';
 export const MSG_SENHA_CURTA = 'A senha deve ter no mínimo 8 caracteres.';
-export const MSG_IMPOSTO_INVALIDO = 'Informe um valor entre 0 e 100.';
 export const MSG_FALHA_GERAL = 'Não foi possível criar sua conta agora. Tente novamente.';
 export const MSG_MUITAS_TENTATIVAS = 'Muitas tentativas. Aguarde um minuto.';
 
+/** Limites do back (CadastrarOrganizacaoCommandValidator). */
+export const TAMANHO_MAXIMO = { nomeAdministrador: 60, nomeOrganizacao: 40 } as const;
+
 /** Ordem em que os campos aparecem na tela; o foco vai para o primeiro com erro. */
-export const ORDEM_CAMPOS: CampoCadastro[] = [
-  'cnpj', 'nomeOrganizacao', 'razaoSocial', 'endereco', 'bairro', 'cidade', 'cep', 'uf',
-  'emailOrganizacao', 'telefone', 'percentualImposto', 'nomeAdministrador', 'emailAdministrador', 'senha',
-];
+export const ORDEM_CAMPOS: CampoCadastro[] = ['nomeAdministrador', 'emailAdministrador', 'senha', 'nomeOrganizacao', 'cnpj'];
 
 export const VALORES_INICIAIS: FormState = {
-  cnpj: '', nomeOrganizacao: '', razaoSocial: '', endereco: '', bairro: '', cidade: '', cep: '', uf: '',
-  emailOrganizacao: '', telefone: '', percentualImposto: '', nomeAdministrador: '', emailAdministrador: '', senha: '',
+  nomeAdministrador: '', emailAdministrador: '', senha: '', nomeOrganizacao: '', cnpj: '',
 };
 
 export function validarCampo(campo: CampoCadastro, valores: FormState): ErroCampo | null {
   const valor = valores[campo];
-  if (!valor.trim() && campo !== 'senha') return { mensagem: MSG_OBRIGATORIO };
+  // A senha não é aparada: espaços contam como caracteres.
+  const vazio = campo === 'senha' ? !valor : !valor.trim();
+  if (vazio) return { mensagem: MSG_OBRIGATORIO };
 
   switch (campo) {
     case 'cnpj':
       return isValidCnpj(valor) ? null : { mensagem: MSG_CNPJ_INVALIDO };
-    case 'emailOrganizacao':
     case 'emailAdministrador':
       return isValidEmail(valor) ? null : { mensagem: MSG_EMAIL_INVALIDO };
     case 'senha':
-      if (!valor) return { mensagem: MSG_OBRIGATORIO };
       return valor.length < 8 ? { mensagem: MSG_SENHA_CURTA } : null;
-    case 'percentualImposto': {
-      const numero = Number(valor);
-      return Number.isFinite(numero) && numero >= 0 && numero <= 100 ? null : { mensagem: MSG_IMPOSTO_INVALIDO };
-    }
     default:
       return null;
   }
@@ -87,20 +76,11 @@ export function primeiroCampoComErro(erros: ErrosCampos): CampoCadastro | null {
 
 // Nomes das propriedades do comando na API (sem diferenciar maiúsculas) -> campo do formulário.
 const CAMPO_POR_PROPRIEDADE: Record<string, CampoCadastro> = {
-  cnpj: 'cnpj',
-  nome: 'nomeOrganizacao',
-  razaosocial: 'razaoSocial',
-  endereco: 'endereco',
-  bairro: 'bairro',
-  cidade: 'cidade',
-  cep: 'cep',
-  uf: 'uf',
-  email: 'emailOrganizacao',
-  telefone: 'telefone',
-  percentualimposto: 'percentualImposto',
   nomeadministrador: 'nomeAdministrador',
   emailadministrador: 'emailAdministrador',
   senha: 'senha',
+  nome: 'nomeOrganizacao',
+  cnpj: 'cnpj',
 };
 
 const ehDuplicado = (mensagem: string) => /já existe|já (está )?cadastrad/i.test(mensagem);
@@ -118,8 +98,6 @@ function erroDeValidacao(campo: CampoCadastro, mensagemServidor: string): ErroCa
       return { mensagem: ehDuplicado(mensagemServidor) ? MSG_CNPJ_JA_USADO : MSG_CNPJ_INVALIDO };
     case 'emailAdministrador':
       return ehDuplicado(mensagemServidor) ? { mensagem: MSG_EMAIL_JA_USADO, linkEntrar: true } : { mensagem: MSG_EMAIL_INVALIDO };
-    case 'emailOrganizacao':
-      return { mensagem: MSG_EMAIL_INVALIDO };
     case 'senha':
       return { mensagem: MSG_SENHA_CURTA };
     default:

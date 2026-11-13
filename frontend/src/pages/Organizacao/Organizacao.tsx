@@ -7,6 +7,11 @@ import { useToast } from '../../shared/context/ToastContext';
 import { OrganizacaoForm } from './components/OrganizacaoForm/OrganizacaoForm';
 import type { OrganizacaoFormValues } from './components/OrganizacaoForm/OrganizacaoForm';
 
+/** Organizações criadas pelo cadastro simples começam sem endereço e contato; mostra um traço até serem completados. */
+function ouTraco(valor: string | null | undefined): string {
+  return valor?.trim() ? valor : '—';
+}
+
 /** Dados da organização ativa. A lista de todas as organizações fica no backoffice da plataforma. */
 export function Organizacao() {
   const { mostrarSucesso, mostrarErro } = useToast();
@@ -85,10 +90,10 @@ export function Organizacao() {
             <tr>
               <td>{organizacao.nome}</td>
               <td>{organizacao.cnpj}</td>
-              <td>{organizacao.razaoSocial}</td>
-              <td>{organizacao.cidade}/{organizacao.uf}</td>
-              <td>{organizacao.email}</td>
-              <td>{organizacao.telefone}</td>
+              <td>{ouTraco(organizacao.razaoSocial)}</td>
+              <td>{ouTraco([organizacao.cidade, organizacao.uf].filter(Boolean).join('/'))}</td>
+              <td>{ouTraco(organizacao.email)}</td>
+              <td>{ouTraco(organizacao.telefone)}</td>
               <td>{organizacao.percentualImposto}%</td>
             </tr>
           </tbody>

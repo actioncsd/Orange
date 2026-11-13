@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, InputHTMLAttributes } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../shared/components/Button/Button';
 import { PasswordInput } from '../../shared/components/PasswordInput/PasswordInput';
@@ -7,27 +7,20 @@ import { authService } from '../../shared/services/authService';
 import { useAuth } from '../../shared/context/AuthContext';
 import { maskCnpj } from '../../shared/utils/cnpj';
 import {
-  VALORES_INICIAIS, interpretarErroDoServidor, primeiroCampoComErro, validarCampo, validarTodos,
+  TAMANHO_MAXIMO, VALORES_INICIAIS, interpretarErroDoServidor, primeiroCampoComErro, validarCampo, validarTodos,
 } from './cadastroValidacao';
 import type { CampoCadastro, ErrosCampos, FormState } from './cadastroValidacao';
 import styles from './Registrar.module.css';
 
 const IDS: Record<CampoCadastro, string> = {
-  cnpj: 'reg-cnpj',
-  nomeOrganizacao: 'reg-nome',
-  razaoSocial: 'reg-razao',
-  endereco: 'reg-endereco',
-  bairro: 'reg-bairro',
-  cidade: 'reg-cidade',
-  cep: 'reg-cep',
-  uf: 'reg-uf',
-  emailOrganizacao: 'reg-email-org',
-  telefone: 'reg-telefone',
-  percentualImposto: 'reg-imposto',
-  nomeAdministrador: 'reg-nome-admin',
-  emailAdministrador: 'reg-email-admin',
+  nomeAdministrador: 'reg-nome',
+  emailAdministrador: 'reg-email',
   senha: 'reg-senha',
+  nomeOrganizacao: 'reg-organizacao',
+  cnpj: 'reg-cnpj',
 };
+
+type AtributosDoInput = Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'maxLength' | 'placeholder' | 'autoComplete' | 'inputMode'>;
 
 export function Registrar() {
   const navigate = useNavigate();
@@ -80,21 +73,13 @@ export function Registrar() {
     enviandoRef.current = true;
     setCarregando(true);
     try {
+      // Só os 5 campos obrigatórios; razão social, e-mail da organização e % imposto recebem os valores iniciais no back.
       await authService.cadastrarOrganizacao({
-        cnpj: valores.cnpj,
-        nome: valores.nomeOrganizacao,
-        razaoSocial: valores.razaoSocial,
-        endereco: valores.endereco,
-        bairro: valores.bairro,
-        cidade: valores.cidade,
-        cep: valores.cep,
-        uf: valores.uf,
-        email: valores.emailOrganizacao,
-        telefone: valores.telefone,
-        percentualImposto: Number(valores.percentualImposto),
-        nomeAdministrador: valores.nomeAdministrador,
-        emailAdministrador: valores.emailAdministrador,
+        nomeAdministrador: valores.nomeAdministrador.trim(),
+        emailAdministrador: valores.emailAdministrador.trim(),
         senha: valores.senha,
+        nome: valores.nomeOrganizacao.trim(),
+        cnpj: valores.cnpj,
       });
 
       // O cadastro já abre a sessão do administrador na organização criada.
@@ -112,15 +97,11 @@ export function Registrar() {
     }
   }
 
-  function dicaDoErro(campo: CampoCadastro) {
-    return erros[campo] ? `${IDS[campo]}-erro` : undefined;
-  }
-
   function propsDoCampo(campo: CampoCadastro) {
     return {
       id: IDS[campo],
       'aria-invalid': erros[campo] ? true : undefined,
-      'aria-describedby': dicaDoErro(campo),
+      'aria-describedby': erros[campo] ? `${IDS[campo]}-erro` : undefined,
       'aria-required': true,
       onBlur: () => validarAoSair(campo),
     } as const;
@@ -138,25 +119,14 @@ export function Registrar() {
     );
   }
 
-  function classeDoCampo(campo: CampoCadastro) {
-    return erros[campo] ? 'form-control is-invalid' : 'form-control';
-  }
-
-  function renderTexto(
-    campo: CampoCadastro,
-    rotulo: string,
-    rotuloAcessivel: string,
-    extras: { type?: string; maxLength?: number; placeholder?: string; min?: string; max?: string; step?: string; transformar?: (v: string) => string } = {},
-  ): ReactNode {
-    const { transformar, ...atributos } = extras;
+  function renderTexto(campo: CampoCadastro, rotulo: string, atributos: AtributosDoInput = {}, transformar?: (v: string) => string) {
     return (
       <div>
         <label className="form-label" htmlFor={IDS[campo]}>{rotulo}</label>
         <input
           {...propsDoCampo(campo)}
           {...atributos}
-          aria-label={rotuloAcessivel}
-          className={classeDoCampo(campo)}
+          className={erros[campo] ? 'form-control is-invalid' : 'form-control'}
           value={valores[campo]}
           onChange={(e) => setCampo(campo, transformar ? transformar(e.target.value) : e.target.value)}
         />
@@ -167,56 +137,47 @@ export function Registrar() {
 
   return (
     <div className={`${styles.container} d-flex align-items-center justify-content-center p-3`}>
-      <form className="card shadow-sm border-0 p-4 p-sm-5" style={{ maxWidth: 680, width: '100%' }} onSubmit={handleSubmit} noValidate>
-        <h1 className="h4">Criar organização</h1>
-        <p className="text-muted small mb-4">Cadastre sua empresa e o primeiro administrador.</p>
+      <div className={styles.cartao}>
+        <Link to="/" className="d-inline-block small mb-3">← Voltar ao início</Link>
 
-        <fieldset className="border rounded-3 p-3 p-sm-4 mb-4">
-          <legend className="float-none w-auto px-2 fs-6 text-muted">Organização</legend>
-          <div className="row row-cols-1 row-cols-md-2 g-3">
-            {renderTexto('cnpj', 'CNPJ', 'CNPJ', { maxLength: 18, placeholder: '00.000.000/0000-00', transformar: maskCnpj })}
-            {renderTexto('nomeOrganizacao', 'Nome', 'Nome da Organização')}
-            {renderTexto('razaoSocial', 'Razão Social', 'Razão Social')}
-            {renderTexto('endereco', 'Endereço', 'Endereço')}
-            {renderTexto('bairro', 'Bairro', 'Bairro')}
-            {renderTexto('cidade', 'Cidade', 'Cidade')}
-            {renderTexto('cep', 'CEP', 'CEP')}
-            {renderTexto('uf', 'UF', 'UF', { maxLength: 2, transformar: (v) => v.toUpperCase() })}
-            {renderTexto('emailOrganizacao', 'Email', 'Email da Organização', { type: 'email' })}
-            {renderTexto('telefone', 'Telefone', 'Telefone')}
-            {renderTexto('percentualImposto', '% Imposto', 'Percentual de Imposto', { type: 'number', min: '0', max: '100', step: '0.01' })}
-          </div>
-        </fieldset>
+        <form className="card shadow-sm border-0 p-4 p-sm-5" onSubmit={handleSubmit} noValidate>
+          <h1 className="h4 mb-1">Criar conta</h1>
+          <p className="text-muted small mb-4">Leva menos de 1 minuto.</p>
 
-        <fieldset className="border rounded-3 p-3 p-sm-4 mb-4">
-          <legend className="float-none w-auto px-2 fs-6 text-muted">Administrador</legend>
-          <div className="row row-cols-1 row-cols-md-2 g-3">
-            {renderTexto('nomeAdministrador', 'Nome', 'Nome do Administrador')}
-            {renderTexto('emailAdministrador', 'Email de acesso', 'Email do Administrador', { type: 'email' })}
+          <fieldset className="d-flex flex-column gap-3 mb-4">
+            <legend className="fs-6 fw-semibold mb-3">Seus dados</legend>
+            {renderTexto('nomeAdministrador', 'Seu nome', { autoComplete: 'name', maxLength: TAMANHO_MAXIMO.nomeAdministrador })}
+            {renderTexto('emailAdministrador', 'E-mail', { type: 'email', autoComplete: 'email', inputMode: 'email' })}
             <div>
               <label className="form-label" htmlFor={IDS.senha}>Senha</label>
               <PasswordInput
                 {...propsDoCampo('senha')}
-                aria-label="Senha do Administrador"
+                autoComplete="new-password"
                 className={erros.senha ? 'is-invalid' : ''}
                 value={valores.senha}
                 onChange={(e) => setCampo('senha', e.target.value)}
               />
               {renderErro('senha')}
             </div>
-          </div>
-        </fieldset>
+          </fieldset>
 
-        {erroGeral && <p role="alert" className="alert alert-danger py-2 small">{erroGeral}</p>}
+          <fieldset className="d-flex flex-column gap-3 mb-4">
+            <legend className="fs-6 fw-semibold mb-3">Sua organização</legend>
+            {renderTexto('nomeOrganizacao', 'Nome da organização', { autoComplete: 'organization', maxLength: TAMANHO_MAXIMO.nomeOrganizacao })}
+            {renderTexto('cnpj', 'CNPJ', { maxLength: 18, placeholder: '00.000.000/0000-00' }, maskCnpj)}
+          </fieldset>
 
-        <Button type="submit" disabled={carregando}>
-          {carregando ? 'Criando…' : 'Criar conta'}
-        </Button>
+          {erroGeral && <p role="alert" className="alert alert-danger py-2 small">{erroGeral}</p>}
 
-        <p className="text-center text-muted small mt-4 mb-0">
-          Já tem uma conta? <Link to="/login">Entrar</Link>
-        </p>
-      </form>
+          <Button type="submit" disabled={carregando} className="w-100">
+            {carregando ? 'Criando…' : 'Criar conta'}
+          </Button>
+
+          <p className="text-center text-muted small mt-4 mb-0">
+            Já tem conta? <Link to="/login">Entrar</Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }

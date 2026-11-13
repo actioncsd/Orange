@@ -11,6 +11,8 @@ import { authService } from '../../shared/services/authService';
 vi.mock('../../shared/context/AuthContext');
 vi.mock('../../shared/services/authService');
 
+const recarregarSessao = vi.fn();
+
 function erroHttp(status: number, data: unknown) {
   const config = { headers: new AxiosHeaders() };
   const response = { status, data, statusText: '', headers: {}, config } as AxiosResponse;
@@ -18,9 +20,10 @@ function erroHttp(status: number, data: unknown) {
 }
 
 function renderizar() {
+  recarregarSessao.mockResolvedValue(undefined);
   vi.mocked(useAuth).mockReturnValue({
     usuario: null, organizacoes: [], ehAdminPlataforma: false, isAuthenticated: false, carregando: false,
-    login: vi.fn(), logout: vi.fn(), trocarOrganizacao: vi.fn(), recarregarSessao: vi.fn().mockResolvedValue(undefined),
+    login: vi.fn(), logout: vi.fn(), trocarOrganizacao: vi.fn(), recarregarSessao,
   });
 
   return render(
@@ -31,15 +34,11 @@ function renderizar() {
 }
 
 async function preencherTudo() {
-  const campos: [string, string][] = [
-    ['CNPJ', '11444777000161'], ['Nome da Organização', 'Action'], ['Razão Social', 'Action Ltda'],
-    ['Endereço', 'Rua A, 100'], ['Bairro', 'Centro'], ['Cidade', 'Sao Paulo'], ['CEP', '01001-000'], ['UF', 'SP'],
-    ['Email da Organização', 'contato@teste.com'], ['Telefone', '(11) 98888-7777'], ['Percentual de Imposto', '6'],
-    ['Nome do Administrador', 'Fulano'], ['Email do Administrador', 'fulano@teste.com'], ['Senha do Administrador', 'SenhaForte123'],
-  ];
-  for (const [rotulo, valor] of campos) {
-    await userEvent.type(screen.getByLabelText(rotulo), valor);
-  }
+  await userEvent.type(screen.getByLabelText('Seu nome'), 'Fulano');
+  await userEvent.type(screen.getByLabelText('E-mail'), 'fulano@teste.com');
+  await userEvent.type(screen.getByLabelText('Senha'), 'SenhaForte123');
+  await userEvent.type(screen.getByLabelText('Nome da organização'), 'Action');
+  await userEvent.type(screen.getByLabelText('CNPJ'), '11444777000161');
 }
 
 const enviar = () => userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
@@ -47,34 +46,68 @@ const enviar = () => userEvent.click(screen.getByRole('button', { name: 'Criar c
 describe('Registrar', () => {
   beforeEach(() => vi.resetAllMocks());
 
+  it('should ask only for the 5 required fields, in two blocks', () => {
+    renderizar();
+
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
+    expect(screen.getByText('Leva menos de 1 minuto.')).toBeInTheDocument();
+    const seusDados = screen.getByRole('group', { name: 'Seus dados' });
+    expect(within(seusDados).getByLabelText('Seu nome')).toBeInTheDocument();
+    expect(within(seusDados).getByLabelText('E-mail')).toBeInTheDocument();
+    expect(within(seusDados).getByLabelText('Senha')).toBeInTheDocument();
+    const suaOrganizacao = screen.getByRole('group', { name: 'Sua organização' });
+    expect(within(suaOrganizacao).getByLabelText('Nome da organização')).toBeInTheDocument();
+    expect(within(suaOrganizacao).getByLabelText('CNPJ')).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(4); // + a senha, que não é textbox
+    expect(screen.getByRole('link', { name: /Voltar ao início/ })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login');
+  });
+
+  it('should send only the 5 fields, open the session and go to the home page', async () => {
+    vi.mocked(authService.cadastrarOrganizacao).mockResolvedValue(undefined);
+
+    renderizar();
+    await preencherTudo();
+    await enviar();
+
+    await waitFor(() => expect(recarregarSessao).toHaveBeenCalled());
+    expect(authService.cadastrarOrganizacao).toHaveBeenCalledWith({
+      nomeAdministrador: 'Fulano',
+      emailAdministrador: 'fulano@teste.com',
+      senha: 'SenhaForte123',
+      nome: 'Action',
+      cnpj: '11.444.777/0001-61',
+    });
+  });
+
   it('should flag empty required fields and focus the first one', async () => {
     renderizar();
     await enviar();
 
-    expect(screen.getAllByText('Campo obrigatório.').length).toBe(14);
-    const cnpj = screen.getByLabelText('CNPJ');
-    expect(cnpj).toHaveFocus();
-    expect(cnpj).toHaveAttribute('aria-invalid', 'true');
-    expect(cnpj).toHaveAccessibleDescription('Campo obrigatório.');
+    expect(screen.getAllByText('Campo obrigatório.')).toHaveLength(5);
+    const nome = screen.getByLabelText('Seu nome');
+    expect(nome).toHaveFocus();
+    expect(nome).toHaveAttribute('aria-invalid', 'true');
+    expect(nome).toHaveAccessibleDescription('Campo obrigatório.');
     expect(authService.cadastrarOrganizacao).not.toHaveBeenCalled();
   });
 
   it('should validate a field when leaving it', async () => {
     renderizar();
-    await userEvent.type(screen.getByLabelText('Email do Administrador'), 'invalido');
+    await userEvent.type(screen.getByLabelText('E-mail'), 'invalido');
     await userEvent.tab();
 
-    expect(screen.getByLabelText('Email do Administrador')).toHaveAccessibleDescription('Informe um e-mail válido.');
+    expect(screen.getByLabelText('E-mail')).toHaveAccessibleDescription('Informe um e-mail válido.');
   });
 
   it('should show the short password and invalid CNPJ messages', async () => {
     renderizar();
     await userEvent.type(screen.getByLabelText('CNPJ'), '11444777000100');
-    await userEvent.type(screen.getByLabelText('Senha do Administrador'), '123');
+    await userEvent.type(screen.getByLabelText('Senha'), '123');
     await enviar();
 
-    expect(screen.getByText('CNPJ inválido.')).toBeInTheDocument();
-    expect(screen.getByText('A senha deve ter no mínimo 8 caracteres.')).toBeInTheDocument();
+    expect(screen.getByLabelText('CNPJ')).toHaveAccessibleDescription('CNPJ inválido.');
+    expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('A senha deve ter no mínimo 8 caracteres.');
   });
 
   it('should show the duplicated email under the email field with a login link and keep the values', async () => {
@@ -87,12 +120,13 @@ describe('Registrar', () => {
     await preencherTudo();
     await enviar();
 
-    const email = screen.getByLabelText('Email do Administrador');
+    const email = screen.getByLabelText('E-mail');
     await waitFor(() => expect(email).toHaveAccessibleDescription('Este e-mail já está cadastrado. Entrar?'));
-    const mensagem = document.getElementById('reg-email-admin-erro')!;
+    await waitFor(() => expect(email).toHaveFocus());
+    const mensagem = document.getElementById('reg-email-erro')!;
     expect(within(mensagem).getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login');
-    expect(screen.getByLabelText('Senha do Administrador')).toHaveValue('SenhaForte123');
-    expect(screen.getByLabelText('Nome da Organização')).toHaveValue('Action');
+    expect(screen.getByLabelText('Senha')).toHaveValue('SenhaForte123');
+    expect(screen.getByLabelText('Nome da organização')).toHaveValue('Action');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -128,7 +162,7 @@ describe('Registrar', () => {
     vi.mocked(authService.cadastrarOrganizacao).mockRejectedValue(
       erroHttp(400, {
         title: 'Dados inválidos.',
-        errors: { EmailAdministrador: ['Email inválido.'], NomeAdministrador: ['Nome é obrigatório.'] },
+        errors: { EmailAdministrador: ['Email inválido.'], Nome: ['Nome da organização é obrigatório.'] },
       }),
     );
 
@@ -136,10 +170,8 @@ describe('Registrar', () => {
     await preencherTudo();
     await enviar();
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('Email do Administrador')).toHaveAccessibleDescription('Informe um e-mail válido.'),
-    );
-    expect(screen.getByLabelText('Nome do Administrador')).toHaveAccessibleDescription('Campo obrigatório.');
+    await waitFor(() => expect(screen.getByLabelText('E-mail')).toHaveAccessibleDescription('Informe um e-mail válido.'));
+    expect(screen.getByLabelText('Nome da organização')).toHaveAccessibleDescription('Campo obrigatório.');
     // Sem erro geral: tudo foi associado a um campo.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -166,10 +198,11 @@ describe('Registrar', () => {
     await enviar();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível criar sua conta agora. Tente novamente.');
-    expect(screen.getByLabelText('Senha do Administrador')).toHaveValue('SenhaForte123');
+    expect(screen.getByLabelText('Senha')).toHaveValue('SenhaForte123');
 
     vi.mocked(authService.cadastrarOrganizacao).mockResolvedValueOnce(undefined);
     await enviar();
+    await waitFor(() => expect(recarregarSessao).toHaveBeenCalled());
     expect(authService.cadastrarOrganizacao).toHaveBeenCalledTimes(2);
   });
 
