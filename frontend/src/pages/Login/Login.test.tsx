@@ -41,6 +41,13 @@ describe('Login', () => {
     expect(await screen.findByText(/bloqueia cookies de outro site/)).toBeInTheDocument();
   });
 
+  it('should link to the signup page and back to the landing page', () => {
+    renderizar();
+
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/registrar');
+    expect(screen.getByRole('link', { name: /Voltar ao início/ })).toHaveAttribute('href', '/');
+  });
+
   it('should keep the generic message for wrong credentials', async () => {
     login.mockRejectedValue(new Error('401'));
 
