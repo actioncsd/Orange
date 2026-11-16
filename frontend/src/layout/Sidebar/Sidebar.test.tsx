@@ -38,6 +38,18 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('group', { name: 'Plataforma' })).not.toBeInTheDocument();
   });
 
+  it('should show the settings menu only to administrators', () => {
+    const { unmount } = renderizar({ id: 'u4', organizacaoId: 'o1', parceiroId: 'p4', nome: 'Admin', email: 'a@x.com', perfil: 'Administrador' }, false);
+
+    expect(screen.getByRole('link', { name: 'Tipos de Gerente' })).toHaveAttribute('href', '/configuracoes/tipos-gerente');
+    unmount();
+
+    renderizar({ id: 'u2', organizacaoId: 'o1', parceiroId: 'p1', nome: 'Gestora', email: 'g@x.com', perfil: 'Gestor' }, false);
+
+    expect(screen.queryByRole('group', { name: 'Configurações' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tipos de Gerente' })).not.toBeInTheDocument();
+  });
+
   it('should show both areas to a platform admin who is also a member of an organization', () => {
     renderizar({ id: 'u3', organizacaoId: 'o1', parceiroId: 'p3', nome: 'Ana', email: 'a@x.com', perfil: 'Colaborador' }, true);
 
