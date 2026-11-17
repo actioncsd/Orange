@@ -97,8 +97,11 @@ export function Login() {
           </Button>
         </form>
 
-        <p className="text-center text-muted small mt-4 mb-0">
-          Ainda não tem uma organização? <Link to="/registrar">Cadastre-se</Link>
+        <p className="text-center text-muted small mt-4 mb-2">
+          Ainda não tem conta? <Link to="/registrar">Criar conta</Link>
+        </p>
+        <p className="text-center small mb-0">
+          <Link to="/">← Voltar ao início</Link>
         </p>
       </div>
     </div>

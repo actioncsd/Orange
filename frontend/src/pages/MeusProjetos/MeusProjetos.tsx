@@ -94,7 +94,7 @@ export function MeusProjetos() {
       ))}
 
       <p className="text-muted small mb-0">
-        Para registrar horas em qualquer um desses projetos, use <Link to="/">Apontamentos</Link>.
+        Para registrar horas em qualquer um desses projetos, use <Link to="/apontamentos">Apontamentos</Link>.
       </p>
     </div>
   );

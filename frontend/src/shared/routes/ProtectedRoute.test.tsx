@@ -31,7 +31,7 @@ function renderComRota(caminho = '/privado') {
       <Routes>
         <Route path="/login" element={<div>Tela de Login</div>} />
         <Route element={<ProtectedRoute exigeOrganizacao />}>
-          <Route path="/" element={<div>Home</div>} />
+          <Route path="/apontamentos" element={<div>Home</div>} />
         </Route>
         <Route element={<ProtectedRoute perfisPermitidos={['Administrador']} />}>
           <Route path="/privado" element={<div>Area Privada</div>} />
@@ -81,7 +81,7 @@ describe('ProtectedRoute', () => {
   it('should send a platform admin without organization to the backoffice instead of organization pages', () => {
     mockAuth(adminPlataformaSemOrganizacao, { ehAdminPlataforma: true });
 
-    renderComRota('/');
+    renderComRota('/apontamentos');
 
     expect(screen.getByText('Backoffice')).toBeInTheDocument();
   });

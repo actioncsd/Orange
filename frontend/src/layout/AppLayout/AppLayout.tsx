@@ -5,7 +5,7 @@ import { Sidebar } from '../Sidebar/Sidebar';
 import { Topbar } from '../Topbar/Topbar';
 
 const TITULOS: Record<string, string> = {
-  '/': 'Apontamentos',
+  '/apontamentos': 'Apontamentos',
   '/meus-projetos': 'Meus Projetos',
   '/dashboard': 'Dashboard',
   '/relatorios': 'Relatórios',
