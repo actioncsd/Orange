@@ -1,4 +1,5 @@
 import type { ResumoHorasDia as ResumoHorasDiaType } from '../../../../shared/types/Apontamento';
+import { formatarHoras } from '../../../../shared/utils/formatters';
 
 interface ResumoHorasDiaProps {
   resumo: ResumoHorasDiaType | null;
@@ -13,7 +14,7 @@ export function ResumoHorasDia({ resumo, rotulo }: ResumoHorasDiaProps) {
     <div role="status" className="d-flex flex-wrap align-items-center gap-2 mb-2">
       {rotulo && <span className="fw-semibold small">{rotulo}</span>}
       <span className={`badge ${resumo.completo ? 'text-bg-success' : 'text-bg-warning'}`}>
-        {resumo.horasTotais}h{resumo.horasContratadas !== null ? ` / ${resumo.horasContratadas}h` : ''}
+        {formatarHoras(resumo.horasTotais)}{resumo.horasContratadas !== null ? ` / ${formatarHoras(resumo.horasContratadas)}` : ''}
       </span>
       {!resumo.completo && resumo.mensagem && <span className="text-warning-emphasis small">{resumo.mensagem}</span>}
     </div>

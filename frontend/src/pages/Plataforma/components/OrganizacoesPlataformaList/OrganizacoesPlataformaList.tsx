@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { FiChevronDown, FiChevronUp, FiPauseCircle, FiPlayCircle } from 'react-icons/fi';
 import type { OrganizacaoPlataforma, OrganizacaoPlataformaDetalhe } from '../../../../shared/types/Plataforma';
 import { Spinner } from '../../../../shared/components/Spinner/Spinner';
+import { formatarData } from '../../../../shared/utils/formatters';
 
 interface OrganizacoesPlataformaListProps {
   organizacoes: OrganizacaoPlataforma[];
@@ -10,12 +11,6 @@ interface OrganizacoesPlataformaListProps {
   processandoId: string | null;
   onAlternarDetalhe: (organizacao: OrganizacaoPlataforma) => void;
   onAlternarStatus: (organizacao: OrganizacaoPlataforma) => void;
-}
-
-function formatarData(dataIso: string | null): string {
-  if (!dataIso) return 'Sem apontamentos';
-  const [ano, mes, dia] = dataIso.split('-');
-  return `${dia}/${mes}/${ano}`;
 }
 
 export function OrganizacoesPlataformaList({

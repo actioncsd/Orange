@@ -8,6 +8,7 @@ import styles from './Topbar.module.css';
 interface TopbarProps {
   titulo: string;
   onAbrirMenu: () => void;
+  mostrarSeletorOrganizacao?: boolean;
 }
 
 function iniciais(nome: string): string {
@@ -15,7 +16,7 @@ function iniciais(nome: string): string {
   return ((partes[0]?.[0] ?? '') + (partes[1]?.[0] ?? '')).toUpperCase();
 }
 
-export function Topbar({ titulo, onAbrirMenu }: TopbarProps) {
+export function Topbar({ titulo, onAbrirMenu, mostrarSeletorOrganizacao = false }: TopbarProps) {  
   const { usuario, ehAdminPlataforma, logout } = useAuth();
   const papel = usuario?.perfil ?? (ehAdminPlataforma ? 'Admin da plataforma' : '');
   const { tema, alternarTema } = useTheme();
@@ -28,7 +29,7 @@ export function Topbar({ titulo, onAbrirMenu }: TopbarProps) {
           <FiMenu aria-hidden="true" />
         </button>
         <h2 className="h6 mb-0 text-truncate d-none d-sm-block">{titulo}</h2>
-        <OrganizacaoSwitcher />
+        {mostrarSeletorOrganizacao && <OrganizacaoSwitcher />}
       </div>
 
       <div className="d-flex align-items-center gap-2 flex-shrink-0">
