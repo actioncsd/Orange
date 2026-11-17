@@ -102,7 +102,7 @@ function DashboardConteudo({ dados }: { dados: DashboardType | null }) {
 
   return (
     <div className="d-flex flex-column gap-4">
-      <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
+      <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
         <CardMetrica titulo="Horas no período" valor={formatarHoras(resumo.horasNoPeriodo)} Icon={FiClock} cor="primary" />
         <CardMetrica titulo="Custo no período" valor={formatarMoeda(resumo.custoNoPeriodo)} Icon={FiDollarSign} cor="success" />
         <CardMetrica titulo="Projetos ativos" valor={String(resumo.projetosAtivos)} Icon={FiFolder} cor="info" />

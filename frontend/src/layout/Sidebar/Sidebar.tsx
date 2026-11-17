@@ -28,12 +28,12 @@ const SECOES: Secao[] = [
     descricao: 'Todas as suas organizações',
     tipo: 'organizacao',
     itens: [
-      { to: '/', label: 'Apontamentos', Icon: FiClock, perfis: PERFIS },
+      { to: '/apontamentos', label: 'Apontamentos', Icon: FiClock, perfis: PERFIS },
       { to: '/meus-projetos', label: 'Meus Projetos', Icon: FiLayers, perfis: PERFIS },
     ],
   },
   {
-    // Dados da organização selecionada no topo.
+    // Dados da organização ativa (a troca é feita na página Organização).
     titulo: 'Gestão',
     descricao: 'Organização ativa',
     tipo: 'organizacao',
@@ -85,7 +85,6 @@ export function Sidebar({ aberta, onFechar }: { aberta: boolean; onFechar: () =>
                 <NavLink
                   key={to}
                   to={to}
-                  end={to === '/'}
                   className={({ isActive }) => `${styles.link} d-flex align-items-center gap-2 px-2 py-2 rounded-2 ${isActive ? styles.linkActive : ''}`}
                   onClick={onFechar}
                 >
