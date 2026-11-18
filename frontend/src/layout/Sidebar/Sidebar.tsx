@@ -33,7 +33,7 @@ const SECOES: Secao[] = [
     ],
   },
   {
-    // Dados da organização selecionada no topo.
+    // Dados da organização ativa (a troca é feita na página Organização).
     titulo: 'Gestão',
     descricao: 'Organização ativa',
     tipo: 'organizacao',

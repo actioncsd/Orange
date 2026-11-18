@@ -7,10 +7,10 @@ import { projetosService } from '../../shared/services/projetosService';
 import { equipeService } from '../../shared/services/equipeService';
 import { minhaAreaService } from '../../shared/services/minhaAreaService';
 import type { RelatorioParceiro, RelatorioProjeto } from '../../shared/types/Relatorio';
-import { formatarHoras, formatarMoeda } from '../../shared/utils/formatters';
 import { useAuth } from '../../shared/context/AuthContext';
 import { useToast } from '../../shared/context/ToastContext';
 import { hoje } from '../../shared/utils/date';
+import { formatarData, formatarHoras, formatarMoeda } from '../../shared/utils/formatters';
 
 function dataMenos(dias: number): string {
   const data = new Date();
@@ -160,7 +160,7 @@ export function Relatorios() {
                     {relatorio.detalhamento.map((item, indice) => (
                       <tr key={`${item.dataApontamento}-${item.nomeParceiro}-${indice}`}>
                         {ehAdmin && <td>{item.nomeParceiro}</td>}
-                        <td>{item.dataApontamento}</td>
+                        <td>{formatarData(item.dataApontamento)}</td>
                         <td>{item.descricaoAtividade}</td>
                         <td className="text-end">{formatarHoras(item.horasAlocadas)}</td>
                         <td className="text-end">{formatarMoeda(item.custoApontamento)}</td>
