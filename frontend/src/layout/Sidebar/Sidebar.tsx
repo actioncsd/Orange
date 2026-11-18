@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import type { IconType } from 'react-icons';
-import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield, FiSliders } from 'react-icons/fi';
+import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield, FiSliders, FiTag } from 'react-icons/fi';
 import { useAuth } from '../../shared/context/AuthContext';
 import { PERFIS } from '../../shared/types/Auth';
 import type { Perfil } from '../../shared/types/Auth';
@@ -52,6 +52,7 @@ const SECOES: Secao[] = [
     tipo: 'organizacao',
     itens: [
       { to: '/configuracoes/tipos-gerente', label: 'Tipos de Gerente', Icon: FiSliders, perfis: ['Administrador'] },
+      { to: '/configuracoes/tipos-projeto', label: 'Tipos de Projeto', Icon: FiTag, perfis: ['Administrador'] },
     ],
   },
   {
