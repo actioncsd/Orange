@@ -6,7 +6,8 @@ import type { Projeto } from '../../../../shared/types/Projeto';
 
 const projeto: Projeto = {
   id: 'proj1', contaId: 'c1', codigoProjeto: 'P001', nome: 'Projeto X', descricao: '',
-  gerenteResponsavelId: 'g1', organizacaoId: 'o1', tipoProjeto: 'Ams',
+  gerenteResponsavelId: 'g1', organizacaoId: 'o1', tipoDeProjetoId: 't1', tipoProjeto: 'Projeto Fechado', tipoProjetoSigla: 'PF',
+  controlaCustoEVenda: true, codigoProposta: null, temArquivoProposta: false,
   custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
 };
 
@@ -32,6 +33,14 @@ describe('ProjetosList', () => {
     expect(screen.getByRole('link', { name: 'Equipe de Projeto X' })).toHaveAttribute('href', '/projetos/proj1');
     expect(screen.getByRole('button', { name: 'Editar Projeto X' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Inativar Projeto X' })).toBeInTheDocument();
+  });
+
+  it('should show a dash for the values of a type that does not control cost and sale', () => {
+    renderizar({
+      projetos: [{ ...projeto, controlaCustoEVenda: false, custoComercialPlanejado: null, valorVenda: null, impostos: null, margemPlanejada: null }],
+    });
+
+    expect(screen.getAllByText('—')).toHaveLength(2);
   });
 
   it('should only open the team for a manager, without editing the project', () => {
