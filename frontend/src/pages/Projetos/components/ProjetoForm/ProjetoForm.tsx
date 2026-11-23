@@ -14,6 +14,8 @@ interface Opcao {
   nome: string;
 }
 
+const SUFIXO_NAO_ELEGIVEL = '(atual, inativo ou sem função de gerente)';
+
 interface ProjetoFormProps {
   contas: Conta[];
   /** Membros ativos da organização com função de gerente; o mesmo membro pode ocupar mais de um tipo. */
@@ -68,10 +70,11 @@ export function ProjetoForm({
   }, [contas, projeto]);
 
   function opcoesDeGerente(tipoGerenteId: string): Opcao[] {
-    // O gerente atual continua disponível mesmo que tenha deixado de ser elegível.
+    // O gerente atual continua disponível mesmo que tenha deixado de ser elegível, marcado para não se confundir
+    // com um membro elegível de mesmo nome. O servidor aceita mantê-lo, mas não escolhê-lo de novo em outro tipo.
     const atual = projeto?.gerentes.find((g) => g.tipoGerenteId === tipoGerenteId);
     if (!atual || gerentes.some((g) => g.id === atual.parceiroId)) return gerentes;
-    return [{ id: atual.parceiroId, nome: atual.parceiroNome }, ...gerentes];
+    return [{ id: atual.parceiroId, nome: `${atual.parceiroNome} ${SUFIXO_NAO_ELEGIVEL}` }, ...gerentes];
   }
 
   useEffect(() => {

@@ -204,10 +204,18 @@ describe('ProjetoForm', () => {
     }));
   });
 
-  it('should keep the current manager as an option even when no longer eligible', () => {
-    renderizar({ projeto: existente, gerentes: [{ id: 'p1', nome: 'Ana' }] });
+  it('should keep the current manager as a marked option when no longer eligible, apart from an eligible namesake', () => {
+    renderizar({ projeto: existente, gerentes: [{ id: 'p1', nome: 'Ana' }, { id: 'p3', nome: 'Bruno' }] });
 
     expect(screen.getByLabelText('Gerente de Projeto *')).toHaveValue('p2');
-    expect(screen.getByRole('option', { name: 'Bruno' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Bruno (atual, inativo ou sem função de gerente)' })).toHaveValue('p2');
+    expect(screen.getByRole('option', { name: 'Bruno' })).toHaveValue('p3');
+  });
+
+  it('should not mark the current manager when still eligible', () => {
+    renderizar({ projeto: existente });
+
+    expect(screen.getByRole('option', { name: 'Bruno' })).toHaveValue('p2');
+    expect(screen.queryByRole('option', { name: /atual, inativo/ })).not.toBeInTheDocument();
   });
 });

@@ -143,6 +143,29 @@ public class EquipeServiceTests
     }
 
     [Fact]
+    public async Task InativarAsync_GerenteDeProjetoAtivo_ShouldThrowDomainExceptionSemSalvar()
+    {
+        var gerente = ConfigurarMembro(PerfilUsuario.Gestor, FuncaoParceiro.GerenteDeProjetos);
+        _projetoRepositoryMock.Setup(r => r.ExisteAtivoComGerenteAsync(gerente.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var excecao = await Assert.ThrowsAsync<DomainException>(() => CriarService().InativarAsync(gerente.Id));
+
+        Assert.Contains("gerente de projetos ativos", excecao.Message);
+        Assert.True(gerente.Ativo);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InativarAsync_GerenteSemProjetoAtivo_ShouldInativar()
+    {
+        var gerente = ConfigurarMembro(PerfilUsuario.Gestor, FuncaoParceiro.GerenteDeProjetos);
+
+        await CriarService().InativarAsync(gerente.Id);
+
+        Assert.False(gerente.Ativo);
+    }
+
+    [Fact]
     public async Task InativarAsync_MembroInexistenteOuDeOutraOrganizacao_ShouldThrowRecursoNaoEncontrado()
     {
         await Assert.ThrowsAsync<RecursoNaoEncontradoException>(() => CriarService().InativarAsync(Guid.NewGuid()));

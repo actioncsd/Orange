@@ -56,7 +56,7 @@ public class ProjetoService(
         var projeto = await ObterProjetoDoTenantAsync(id, cancellationToken);
         var conta = await ObterContaDoTenantAsync(projeto.ContaId, cancellationToken);
         var tipo = await ObterTipoParaProjetoAsync(comando.TipoDeProjetoId, projeto, cancellationToken);
-        var gerentes = await ValidarGerentesAsync(tipo, comando.Gerentes, conta.OrganizacaoId, cancellationToken);
+        var gerentes = await ValidarGerentesAsync(tipo, comando.Gerentes, conta.OrganizacaoId, cancellationToken, projeto);
         var organizacao = await ObterOrganizacaoDaContaAsync(conta, cancellationToken);
         await GarantirCodigoDisponivelAsync(comando.CodigoProjeto, projeto.Id, cancellationToken);
 
@@ -403,8 +403,12 @@ public class ProjetoService(
         return await ObterTipoAtivoAsync(tipoId, cancellationToken);
     }
 
+    /// <param name="projetoExistente">
+    /// Na edição, o gerente que o projeto já tem pode ser mantido mesmo inativo; só novas escolhas precisam estar ativas.
+    /// </param>
     private async Task<GerentesValidados> ValidarGerentesAsync(
-        TipoDeProjeto tipo, IReadOnlyList<GerenteDoProjetoInput>? informados, Guid organizacaoId, CancellationToken cancellationToken)
+        TipoDeProjeto tipo, IReadOnlyList<GerenteDoProjetoInput>? informados, Guid organizacaoId, CancellationToken cancellationToken,
+        Projeto? projetoExistente = null)
     {
         var itens = informados ?? [];
 
@@ -429,10 +433,22 @@ public class ProjetoService(
             }
         }
 
+        IReadOnlyList<ProjetoGerente> atuais = projetoExistente is null
+            ? []
+            : await projetoGerenteRepository.ListarDoProjetoAsync(projetoExistente.Id, cancellationToken);
+
+        bool EhGerenteAtual(GerenteDoProjetoInput item) => atuais.Count > 0
+            ? atuais.Any(a => a.TipoGerenteId == item.TipoGerenteId && a.ParceiroId == item.ParceiroId)
+            // Projeto sem a lista por tipo: o gerente principal gravado conta como atual.
+            : projetoExistente is not null && projetoExistente.GerenteResponsavelId == item.ParceiroId;
+
         var validados = new List<(Guid TipoGerenteId, Parceiro Parceiro)>();
 
         foreach (var item in itens)
-            validados.Add((item.TipoGerenteId, await ObterGerenteValidoAsync(item.ParceiroId, organizacaoId, cancellationToken)));
+        {
+            var gerente = await ObterGerenteValidoAsync(item.ParceiroId, organizacaoId, cancellationToken, podeEstarInativo: EhGerenteAtual(item));
+            validados.Add((item.TipoGerenteId, gerente));
+        }
 
         var obrigatorios = tipo.Gerentes.Where(g => g.Obrigatorio).Select(g => g.TipoGerenteId).ToList();
         var principal = validados.FirstOrDefault(v => obrigatorios.Contains(v.TipoGerenteId)).Parceiro ?? validados[0].Parceiro;
@@ -458,7 +474,8 @@ public class ProjetoService(
             await projetoGerenteRepository.AddAsync(ProjetoGerente.Create(projeto.OrganizacaoId, projeto.Id, tipoGerenteId, parceiro.Id), cancellationToken);
     }
 
-    private async Task<Parceiro> ObterGerenteValidoAsync(Guid parceiroId, Guid organizacaoIdDoProjeto, CancellationToken cancellationToken)
+    private async Task<Parceiro> ObterGerenteValidoAsync(
+        Guid parceiroId, Guid organizacaoIdDoProjeto, CancellationToken cancellationToken, bool podeEstarInativo = false)
     {
         var gerente = await parceiroRepository.GetByIdAsync(parceiroId, cancellationToken)
             ?? throw new DomainException("Gerente responsável não encontrado nesta organização.");
@@ -468,6 +485,9 @@ public class ProjetoService(
 
         if (!gerente.EhGerente)
             throw new DomainException("O responsável pelo projeto deve ser um membro com função de Gerente de Projetos.");
+
+        if (!gerente.Ativo && !podeEstarInativo)
+            throw new CampoInvalidoException("Gerentes", "O gerente escolhido está inativo na organização. Escolha um membro ativo.");
 
         return gerente;
     }
