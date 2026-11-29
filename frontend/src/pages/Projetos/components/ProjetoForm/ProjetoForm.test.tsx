@@ -46,7 +46,7 @@ function renderizar(props: Partial<Parameters<typeof ProjetoForm>[0]> = {}) {
 }
 
 describe('ProjetoForm', () => {
-  it('should list only active types and fill the suggested code and the manager fields of the chosen type', async () => {
+  it('should list only active types, show the manager fields of the chosen type and fill the code only through the suggestion button', async () => {
     renderizar();
 
     const tipo = screen.getByLabelText('Tipo de Projeto');
@@ -55,8 +55,11 @@ describe('ProjetoForm', () => {
 
     await userEvent.selectOptions(tipo, 'pf');
 
+    // A sugestão é oferecida, mas não preenche o campo sozinha.
+    expect(screen.getByLabelText('Código do Projeto')).toHaveValue('');
+    expect(screen.getByText(/Você pode digitar outro código/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' }));
     expect(screen.getByLabelText('Código do Projeto')).toHaveValue('PF00001');
-    expect(screen.getByText('Sugerido pelo tipo. Você pode editar.')).toBeInTheDocument();
     expect(screen.getByLabelText('Gerente de Projeto *')).toBeInTheDocument();
     expect(screen.getByLabelText('Gerente Técnico')).toBeInTheDocument();
     expect(screen.getByLabelText('Custo Comercial Planejado')).toBeInTheDocument();
@@ -67,6 +70,7 @@ describe('ProjetoForm', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Conta'), 'conta1');
     await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'pf');
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' }));
     await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Projeto X');
     await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p1');
     // O mesmo membro pode ocupar mais de um tipo de gerente.
@@ -93,6 +97,7 @@ describe('ProjetoForm', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Conta'), 'conta1');
     await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'ams');
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (AMS00004)' }));
     await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Suporte');
     await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p2');
 
@@ -109,6 +114,7 @@ describe('ProjetoForm', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Conta'), 'conta1');
     await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'ams');
+    await userEvent.type(screen.getByLabelText('Código do Projeto'), 'SUP-01');
     await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Suporte');
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
 
@@ -133,19 +139,51 @@ describe('ProjetoForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('should keep a manually edited code when switching types, and follow the suggestion otherwise', async () => {
+  it('should never change the typed code when switching types, only offer the suggestion of the chosen type', async () => {
     renderizar();
     const tipo = screen.getByLabelText('Tipo de Projeto');
     const codigo = screen.getByLabelText('Código do Projeto');
 
+    await userEvent.type(codigo, 'ALFA-2026');
     await userEvent.selectOptions(tipo, 'pf');
-    await userEvent.selectOptions(tipo, 'ams');
-    expect(codigo).toHaveValue('AMS00004');
+    expect(codigo).toHaveValue('ALFA-2026');
+    expect(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' })).toBeInTheDocument();
 
-    await userEvent.clear(codigo);
-    await userEvent.type(codigo, 'MEU-01');
-    await userEvent.selectOptions(tipo, 'pf');
-    expect(codigo).toHaveValue('MEU-01');
+    await userEvent.selectOptions(tipo, 'ams');
+    expect(codigo).toHaveValue('ALFA-2026');
+    expect(screen.queryByRole('button', { name: 'Usar sugestão (PF00001)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Usar sugestão (AMS00004)' })).toBeInTheDocument();
+  });
+
+  it('should submit a free code that does not follow the type pattern', async () => {
+    const { onSubmit } = renderizar();
+
+    await userEvent.selectOptions(screen.getByLabelText('Conta'), 'conta1');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'ams');
+    await userEvent.type(screen.getByLabelText('Código do Projeto'), 'ALFA-2026');
+    await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Suporte');
+    await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p2');
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ codigoProjeto: 'ALFA-2026' }));
+  });
+
+  it('should require the code even when the type offers a suggestion', async () => {
+    const { onSubmit } = renderizar();
+
+    await userEvent.selectOptions(screen.getByLabelText('Conta'), 'conta1');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'ams');
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
+
+    expect(screen.getByText('Código é obrigatório.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Código do Projeto')).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('should not offer a suggestion before a type is chosen', () => {
+    renderizar();
+
+    expect(screen.queryByRole('button', { name: /Usar sugestão/ })).not.toBeInTheDocument();
   });
 
   it('should show the server error on the code field', async () => {
@@ -155,9 +193,10 @@ describe('ProjetoForm', () => {
     expect(screen.getByLabelText('Código do Projeto')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('should replace a suggestion taken by another project with the next free code', async () => {
+  it('should keep the typed code and offer the next free suggestion when the code was taken', async () => {
     const { rerender, onSubmit } = renderizar();
     await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'pf');
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' }));
 
     rerender(
       <MemoryRouter>
@@ -169,8 +208,11 @@ describe('ProjetoForm', () => {
       </MemoryRouter>,
     );
 
+    expect(screen.getByLabelText('Código do Projeto')).toHaveValue('PF00001');
+    expect(screen.getByText('Já existe um projeto com este código nesta organização.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00002)' }));
     expect(screen.getByLabelText('Código do Projeto')).toHaveValue('PF00002');
-    expect(screen.getByText('O código PF00001 já foi usado. Sugerimos PF00002.')).toBeInTheDocument();
   });
 
   it('should warn and block saving when the organization has no active project type', () => {

@@ -52,9 +52,6 @@ export function ProjetoForm({
   const elementos = useRef(new Map<CampoProjeto, HTMLElement>());
   const [form, setForm] = useState<FormProjeto>(() => estadoInicial(projeto));
   const [erros, setErros] = useState<ErrosProjeto>({});
-  /** Último código sugerido; enquanto o usuário não editar o campo, ele acompanha a sugestão do tipo. */
-  const [sugestao, setSugestao] = useState<string | null>(null);
-  const [avisoCodigo, setAvisoCodigo] = useState<string | null>(null);
 
   // Só os tipos ativos entram em novos projetos; o projeto em edição mantém o seu, mesmo inativo.
   const opcoesDeTipo = useMemo(
@@ -63,6 +60,7 @@ export function ProjetoForm({
   );
   const tipo = opcoesDeTipo.find((t) => t.id === form.tipoDeProjetoId);
   const semTipos = opcoesDeTipo.length === 0;
+  const sugestao = tipo?.proximoCodigo || null;
 
   const opcoesDeConta = useMemo(() => {
     if (!projeto || contas.some((c) => c.id === projeto.contaId)) return contas.map((c) => ({ id: c.id, nome: c.nome }));
@@ -88,20 +86,6 @@ export function ProjetoForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errosServidor]);
 
-  // Se a lista de tipos for recarregada (ex.: o código sugerido foi tomado por outro cadastro),
-  // troca a sugestão pela nova, desde que o usuário não tenha editado o código.
-  useEffect(() => {
-    if (ehEdicao || !tipo || sugestao === null || tipo.proximoCodigo === sugestao) return;
-
-    if (form.codigoProjeto === sugestao) {
-      setForm((atual) => ({ ...atual, codigoProjeto: tipo.proximoCodigo }));
-      setAvisoCodigo(`O código ${sugestao} já foi usado. Sugerimos ${tipo.proximoCodigo}.`);
-      setErros((atuais) => ({ ...atuais, codigoProjeto: undefined }));
-    }
-    setSugestao(tipo.proximoCodigo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo?.proximoCodigo]);
-
   const registrar = (campo: CampoProjeto) => (elemento: HTMLElement | null) => {
     if (elemento) elementos.current.set(campo, elemento);
     else elementos.current.delete(campo);
@@ -113,21 +97,14 @@ export function ProjetoForm({
   }
 
   function escolherTipo(tipoId: string) {
-    const novo = opcoesDeTipo.find((t) => t.id === tipoId);
     setErros((atuais) => ({ ...atuais, tipoDeProjetoId: undefined, gerentes: undefined }));
-    setAvisoCodigo(null);
+    setForm((atual) => ({ ...atual, tipoDeProjetoId: tipoId }));
+  }
 
-    // Na edição, o projeto já salvo mantém o código; no cadastro, o código acompanha a sugestão do tipo.
-    const usarSugestao = !ehEdicao && !!novo && (!form.codigoProjeto.trim() || form.codigoProjeto === sugestao);
-
-    setForm((atual) => ({
-      ...atual,
-      tipoDeProjetoId: tipoId,
-      codigoProjeto: usarSugestao && novo ? novo.proximoCodigo : atual.codigoProjeto,
-    }));
-
-    if (usarSugestao) setErros((atuais) => ({ ...atuais, codigoProjeto: undefined }));
-    if (!ehEdicao) setSugestao(novo?.proximoCodigo ?? null);
+  /** A sugestão é opcional: o código só muda quando o usuário usa o botão. */
+  function usarSugestao() {
+    if (!sugestao) return;
+    alterar('codigoProjeto', sugestao);
   }
 
   function escolherGerente(tipoGerenteId: string, parceiroId: string) {
@@ -227,14 +204,21 @@ export function ProjetoForm({
         ))}
 
         {campo('codigoProjeto', 'Código do Projeto', (p) => (
-          <input
-            id={p.id} ref={p.ref} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']}
-            className={`form-control ${p.invalida ? 'is-invalid' : ''}`}
-            value={form.codigoProjeto}
-            maxLength={TAMANHO_MAXIMO.codigoProjeto}
-            onChange={(e) => { alterar('codigoProjeto', e.target.value); setAvisoCodigo(null); }}
-          />
-        ), avisoCodigo ?? (!ehEdicao && tipo ? 'Sugerido pelo tipo. Você pode editar.' : undefined))}
+          <div className="input-group">
+            <input
+              id={p.id} ref={p.ref} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']}
+              className={`form-control ${p.invalida ? 'is-invalid' : ''}`}
+              value={form.codigoProjeto}
+              maxLength={TAMANHO_MAXIMO.codigoProjeto}
+              onChange={(e) => alterar('codigoProjeto', e.target.value)}
+            />
+            {sugestao && (
+              <button type="button" className="btn btn-outline-secondary" onClick={usarSugestao}>
+                Usar sugestão ({sugestao})
+              </button>
+            )}
+          </div>
+        ), 'Você pode digitar outro código. Letras, números e hífen, até 20 caracteres.')}
 
         {campo('nome', 'Nome do Projeto', (p) => (
           <input

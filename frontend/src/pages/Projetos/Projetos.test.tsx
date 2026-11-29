@@ -77,6 +77,7 @@ describe('Projetos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Novo Projeto' }));
     await userEvent.selectOptions(await screen.findByLabelText('Conta'), 'c1');
     await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'pf');
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' }));
     await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Portal');
     await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p1');
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
@@ -86,7 +87,7 @@ describe('Projetos', () => {
     })));
   });
 
-  it('should suggest the next free code when the suggested one was taken meanwhile', async () => {
+  it('should offer the next free code when the chosen one was taken meanwhile', async () => {
     vi.mocked(tiposProjetoService.listar)
       .mockResolvedValueOnce([tipo])
       .mockResolvedValue([{ ...tipo, proximoCodigo: 'PF00002' }]);
@@ -99,12 +100,14 @@ describe('Projetos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Novo Projeto' }));
     await userEvent.selectOptions(await screen.findByLabelText('Conta'), 'c1');
     await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'pf');
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' }));
     await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Outro');
     await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p1');
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
 
-    expect(await screen.findByText('O código PF00001 já foi usado. Sugerimos PF00002.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Código do Projeto')).toHaveValue('PF00002');
+    expect(await screen.findByText('Já existe um projeto com este código nesta organização.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Código do Projeto')).toHaveValue('PF00001');
+    expect(screen.getByRole('button', { name: 'Usar sugestão (PF00002)' })).toBeInTheDocument();
   });
 
   it('should open the edition with the managers loaded from the project detail', async () => {
