@@ -7,7 +7,8 @@ import { projetosService } from '../../shared/services/projetosService';
 import type { AlocacaoEquipe } from '../../shared/types/Equipe';
 import type { ProjetoDetalhe as ProjetoDetalheType } from '../../shared/types/Projeto';
 import { mensagemDeErro } from '../../shared/utils/erroApi';
-import { formatarHoras, formatarMoeda } from '../../shared/utils/formatters';
+import { baixarArquivo } from '../../shared/utils/baixarArquivo';
+import { formatarHoras, formatarMoeda, formatarTamanhoDeArquivo } from '../../shared/utils/formatters';
 import { useToast } from '../../shared/context/ToastContext';
 
 type Aba = 'equipe' | 'visao-geral';
@@ -25,6 +26,7 @@ export function ProjetoDetalhe() {
   const [erro, setErro] = useState<string | null>(null);
   const [carregandoEquipe, setCarregandoEquipe] = useState(true);
   const [aba, setAba] = useState<Aba>('equipe');
+  const [baixandoProposta, setBaixandoProposta] = useState(false);
 
   const carregarEquipe = useCallback(async () => {
     setCarregandoEquipe(true);
@@ -65,6 +67,19 @@ export function ProjetoDetalhe() {
   }
 
   if (!projeto) return <Spinner bloco rotulo="Carregando projeto..." />;
+
+  async function baixarProposta() {
+    if (!projeto?.arquivoProposta) return;
+
+    setBaixandoProposta(true);
+    try {
+      baixarArquivo(await projetosService.baixarProposta(projeto.id), projeto.arquivoProposta.nome);
+    } catch (falha) {
+      mostrarErro(mensagemDeErro(falha, 'Não foi possível baixar a proposta.'));
+    } finally {
+      setBaixandoProposta(false);
+    }
+  }
 
   const alocacoesAtivas = equipe.filter((alocacao) => alocacao.ativo);
   const horasPlanejadas = alocacoesAtivas.reduce((total, alocacao) => total + alocacao.quantidadeHorasParceiro, 0);
@@ -143,6 +158,22 @@ export function ProjetoDetalhe() {
                   <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.margemPlanejada)}</dd>
                 </>
               )}
+              <dt className="col-sm-5 col-lg-3">Código da proposta</dt>
+              <dd className="col-sm-7 col-lg-9">{projeto.codigoProposta || '—'}</dd>
+              <dt className="col-sm-5 col-lg-3">Arquivo da proposta</dt>
+              <dd className="col-sm-7 col-lg-9">
+                {projeto.arquivoProposta ? (
+                  <span className="d-inline-flex flex-wrap align-items-center gap-2">
+                    {projeto.arquivoProposta.nome} · {formatarTamanhoDeArquivo(projeto.arquivoProposta.tamanho)}
+                    <button
+                      type="button" className="btn btn-outline-secondary btn-sm" onClick={baixarProposta}
+                      disabled={baixandoProposta} aria-label={`Baixar ${projeto.arquivoProposta.nome}`}
+                    >
+                      {baixandoProposta ? 'Baixando...' : 'Baixar'}
+                    </button>
+                  </span>
+                ) : 'Sem arquivo'}
+              </dd>
               <dt className="col-sm-5 col-lg-3">Custo planejado da equipe</dt>
               <dd className="col-sm-7 col-lg-9">{formatarMoeda(custoPlanejadoEquipe)}</dd>
               <dt className="col-sm-5 col-lg-3">Horas (apontadas / planejadas)</dt>

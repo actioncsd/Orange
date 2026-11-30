@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjetoForm } from './ProjetoForm';
+import { projetosService } from '../../../../shared/services/projetosService';
 import type { Conta } from '../../../../shared/types/Conta';
 import type { TipoDeProjeto } from '../../../../shared/types/Configuracao';
 import type { ProjetoDetalhe } from '../../../../shared/types/Projeto';
@@ -89,7 +90,7 @@ describe('ProjetoForm', () => {
       custoComercialPlanejado: 1000,
       valorVenda: 2000,
       gerentes: [{ tipoGerenteId: 'tg1', parceiroId: 'p1' }, { tipoGerenteId: 'tg2', parceiroId: 'p1' }],
-    });
+    }, {});
   });
 
   it('should hide and send no cost values when the type does not control them, skipping empty optional managers', async () => {
@@ -106,7 +107,7 @@ describe('ProjetoForm', () => {
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       codigoProjeto: 'AMS00004', custoComercialPlanejado: null, valorVenda: null, gerentes: [{ tipoGerenteId: 'tg1', parceiroId: 'p2' }],
-    }));
+    }), {});
   });
 
   it('should show the error on the field of a required manager that was not informed', async () => {
@@ -165,7 +166,7 @@ describe('ProjetoForm', () => {
     await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p2');
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
 
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ codigoProjeto: 'ALFA-2026' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ codigoProjeto: 'ALFA-2026' }), {});
   });
 
   it('should require the code even when the type offers a suggestion', async () => {
@@ -243,7 +244,7 @@ describe('ProjetoForm', () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       codigoProjeto: 'AMS00002', tipoDeProjetoId: 'pf', codigoProposta: 'PROP-7',
       gerentes: [{ tipoGerenteId: 'tg1', parceiroId: 'p2' }],
-    }));
+    }), {});
   });
 
   it('should keep the current manager as a marked option when no longer eligible, apart from an eligible namesake', () => {
@@ -259,5 +260,127 @@ describe('ProjetoForm', () => {
 
     expect(screen.getByRole('option', { name: 'Bruno' })).toHaveValue('p2');
     expect(screen.queryByRole('option', { name: /atual, inativo/ })).not.toBeInTheDocument();
+  });
+});
+
+const MB = 1024 * 1024;
+
+/** Arquivo com o tamanho informado, sem alocar o conteúdo de verdade. */
+function arquivoDe(nome: string, tamanho: number, tipo = 'application/pdf'): File {
+  const arquivo = new File(['x'], nome, { type: tipo });
+  Object.defineProperty(arquivo, 'size', { value: tamanho });
+  return arquivo;
+}
+
+const comArquivo: ProjetoDetalhe = {
+  ...existente,
+  arquivoProposta: { nome: 'proposta-alfa.pdf', contentType: 'application/pdf', tamanho: 2.1 * MB },
+};
+
+describe('ProjetoForm — proposta', () => {
+  // O usuário escolhe pelo diálogo do sistema; sem filtrar pelo "accept" para testar a validação do formulário.
+  const usuario = userEvent.setup({ applyAccept: false });
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:proposta');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should attach a 2 MB PDF while editing, show its name and size, and send it on save', async () => {
+    const { onSubmit } = renderizar({ projeto: existente });
+    const pdf = arquivoDe('proposta-alfa.pdf', 2 * MB);
+
+    await usuario.upload(screen.getByLabelText('Arquivo da proposta'), pdf);
+
+    expect(screen.getByText(/proposta-alfa\.pdf · 2 MB/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Baixar proposta-alfa.pdf' })).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { arquivo: pdf });
+  });
+
+  it.each([
+    ['larger than 10 MB', arquivoDe('grande.pdf', 15 * MB), 'O arquivo deve ter no máximo 10 MB.'],
+    ['in a format that is not accepted', arquivoDe('script.exe', MB, 'application/octet-stream'), 'Formato não aceito. Envie PDF, DOC, DOCX, XLS ou XLSX.'],
+  ])('should show the error and keep nothing when the file is %s', async (_caso, arquivo, mensagem) => {
+    const { onSubmit } = renderizar({ projeto: existente });
+
+    await usuario.upload(screen.getByLabelText('Arquivo da proposta'), arquivo);
+
+    expect(screen.getByText(mensagem)).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(arquivo.name))).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.anything(), {});
+  });
+
+  it('should accept Office files', async () => {
+    renderizar({ projeto: existente });
+
+    await usuario.upload(screen.getByLabelText('Arquivo da proposta'), arquivoDe('escopo.xlsx', 300 * 1024));
+
+    expect(screen.getByText(/escopo\.xlsx · 300 KB/)).toBeInTheDocument();
+  });
+
+  it('should keep only the new file when the attachment is replaced', async () => {
+    const { onSubmit } = renderizar({ projeto: comArquivo });
+    expect(screen.getByText(/proposta-alfa\.pdf · 2,1 MB/)).toBeInTheDocument();
+
+    const novo = arquivoDe('proposta-v2.docx', MB);
+    await usuario.upload(screen.getByLabelText('Arquivo da proposta'), novo);
+
+    expect(screen.getByText(/proposta-v2\.docx · 1 MB/)).toBeInTheDocument();
+    expect(screen.queryByText(/proposta-alfa\.pdf/)).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { arquivo: novo });
+  });
+
+  it('should remove the saved attachment on save', async () => {
+    const { onSubmit } = renderizar({ projeto: comArquivo });
+
+    await usuario.click(screen.getByRole('button', { name: 'Remover proposta-alfa.pdf' }));
+
+    expect(screen.queryByText(/proposta-alfa\.pdf/)).not.toBeInTheDocument();
+    expect(screen.getByText('O arquivo atual será removido ao salvar.')).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { remover: true });
+  });
+
+  it('should download the saved attachment', async () => {
+    const conteudo = new Blob(['pdf']);
+    vi.spyOn(projetosService, 'baixarProposta').mockResolvedValue(conteudo);
+    renderizar({ projeto: comArquivo });
+
+    await usuario.click(screen.getByRole('button', { name: 'Baixar proposta-alfa.pdf' }));
+
+    expect(projetosService.baixarProposta).toHaveBeenCalledWith('proj1');
+    expect(URL.createObjectURL).toHaveBeenCalledWith(conteudo);
+  });
+
+  it('should save only the proposal code, without an attachment', async () => {
+    const { onSubmit } = renderizar();
+
+    await usuario.selectOptions(screen.getByLabelText('Conta'), 'conta1');
+    await usuario.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'ams');
+    await usuario.type(screen.getByLabelText('Código do Projeto'), 'SUP-01');
+    await usuario.type(screen.getByLabelText('Nome do Projeto'), 'Suporte');
+    await usuario.type(screen.getByLabelText('Código da proposta'), ' PROP-0045 ');
+    await usuario.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p2');
+    await usuario.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ codigoProposta: 'PROP-0045' }), {});
+  });
+
+  it('should show the upload progress', () => {
+    renderizar({ projeto: existente, progressoProposta: 40, salvando: true });
+
+    expect(screen.getByRole('progressbar', { name: 'Envio da proposta' })).toHaveAttribute('aria-valuenow', '40');
   });
 });

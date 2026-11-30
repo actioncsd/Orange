@@ -4,7 +4,7 @@ import { ProjetosList } from './components/ProjetosList/ProjetosList';
 import { errosDoServidor } from './components/ProjetoForm/projetoValidacao';
 import type { ErrosProjeto } from './components/ProjetoForm/projetoValidacao';
 import { projetosService } from '../../shared/services/projetosService';
-import type { CreateProjetoInput } from '../../shared/services/projetosService';
+import type { AlteracaoDaProposta, CreateProjetoInput } from '../../shared/services/projetosService';
 import { contasService } from '../../shared/services/contasService';
 import { equipeService } from '../../shared/services/equipeService';
 import { tiposProjetoService } from '../../shared/services/tiposProjetoService';
@@ -41,6 +41,7 @@ export function Projetos() {
   const [tipos, setTipos] = useState<TipoDeProjeto[]>([]);
   const [projetoEmEdicao, setProjetoEmEdicao] = useState<ProjetoDetalhe | null>(null);
   const [errosServidor, setErrosServidor] = useState<ErrosProjeto | undefined>();
+  const [progressoProposta, setProgressoProposta] = useState<number | null>(null);
   const [projetoParaAlternar, setProjetoParaAlternar] = useState<Projeto | null>(null);
 
   const carregar = useCallback(async () => {
@@ -95,35 +96,58 @@ export function Projetos() {
     setErrosServidor(undefined);
   }
 
-  async function salvar(values: CreateProjetoInput) {
+  /** Envia, substitui ou remove o arquivo da proposta de um projeto já salvo. */
+  async function aplicarProposta(projetoId: string, proposta: AlteracaoDaProposta) {
+    if (proposta.arquivo) {
+      setProgressoProposta(0);
+      await projetosService.enviarProposta(projetoId, proposta.arquivo, setProgressoProposta);
+    } else if (proposta.remover) {
+      await projetosService.removerProposta(projetoId);
+    }
+  }
+
+  async function salvar(values: CreateProjetoInput, proposta: AlteracaoDaProposta) {
+    const editando = projetoEmEdicao !== null;
     setSalvando(true);
     setErrosServidor(undefined);
+
+    let projetoId: string;
     try {
-      if (projetoEmEdicao) {
-        await projetosService.update(projetoEmEdicao.id, values);
-        mostrarSucesso('Projeto atualizado com sucesso.');
-      } else {
-        await projetosService.create(values);
-        mostrarSucesso('Projeto cadastrado com sucesso.');
-      }
-      fecharForm();
-      await carregar();
+      projetoId = editando
+        ? (await projetosService.update(projetoEmEdicao.id, values)).id
+        : (await projetosService.create(values)).id;
     } catch (erro) {
       const doServidor = errosDoServidor(erro);
 
       if (Object.keys(doServidor).length === 0) {
         mostrarErro(mensagemDeErro(erro, 'Não foi possível salvar o projeto. Verifique os dados informados.'));
-        return;
+      } else {
+        // Código já usado por outro cadastro: recarrega os tipos para o formulário sugerir o próximo livre.
+        if (doServidor.codigoProjeto && !editando) {
+          await tiposProjetoService.listar().then(setTipos).catch(() => undefined);
+        }
+        setErrosServidor(doServidor);
       }
+      setSalvando(false);
+      return;
+    }
 
-      // Código já usado por outro cadastro: recarrega os tipos para o formulário sugerir o próximo livre.
-      if (doServidor.codigoProjeto && !projetoEmEdicao) {
-        await tiposProjetoService.listar().then(setTipos).catch(() => undefined);
-      }
-      setErrosServidor(doServidor);
+    // O projeto já está salvo: uma falha no arquivo não desfaz o cadastro, só avisa para tentar de novo na edição.
+    try {
+      await aplicarProposta(projetoId, proposta);
+      mostrarSucesso(editando ? 'Projeto atualizado com sucesso.' : 'Projeto cadastrado com sucesso.');
+    } catch (erro) {
+      mostrarErro(
+        `${editando ? 'Projeto atualizado' : 'Projeto cadastrado'}, mas o arquivo da proposta não foi gravado: `
+        + `${mensagemDeErro(erro, 'falha no envio.')} Tente de novo editando o projeto.`,
+      );
     } finally {
+      setProgressoProposta(null);
       setSalvando(false);
     }
+
+    fecharForm();
+    await carregar();
   }
 
   async function confirmarAlternarStatus() {
@@ -158,6 +182,7 @@ export function Projetos() {
           projeto={projetoEmEdicao ?? undefined}
           salvando={salvando}
           errosServidor={errosServidor}
+          progressoProposta={progressoProposta}
           onSubmit={salvar}
           onCancelar={fecharForm}
         />

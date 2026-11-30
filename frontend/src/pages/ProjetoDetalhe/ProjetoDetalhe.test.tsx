@@ -114,6 +114,47 @@ describe('ProjetoDetalhe', () => {
     }));
   });
 
+  it('should let the project manager see the proposal and download its file', async () => {
+    mockPerfil('Gestor');
+    const conteudo = new Blob(['pdf']);
+    vi.mocked(projetosService.obter).mockResolvedValue({
+      ...projeto, codigoProposta: 'PROP-0045',
+      arquivoProposta: { nome: 'proposta-alfa.pdf', contentType: 'application/pdf', tamanho: 2.1 * 1024 * 1024 },
+    });
+    vi.mocked(projetosService.baixarProposta).mockResolvedValue(conteudo);
+    URL.createObjectURL = vi.fn(() => 'blob:proposta');
+    URL.revokeObjectURL = vi.fn();
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    renderizar();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Visão geral' }));
+
+    const painel = screen.getByRole('tabpanel');
+    expect(within(painel).getByText('PROP-0045')).toBeInTheDocument();
+    expect(within(painel).getByText(/proposta-alfa\.pdf · 2,1 MB/)).toBeInTheDocument();
+
+    await userEvent.click(within(painel).getByRole('button', { name: 'Baixar proposta-alfa.pdf' }));
+
+    expect(projetosService.baixarProposta).toHaveBeenCalledWith('proj1');
+    expect(URL.createObjectURL).toHaveBeenCalledWith(conteudo);
+    expect(clique).toHaveBeenCalled();
+    clique.mockRestore();
+  });
+
+  it('should show the error when the proposal cannot be downloaded', async () => {
+    mockPerfil('Gestor');
+    vi.mocked(projetosService.obter).mockResolvedValue({
+      ...projeto, arquivoProposta: { nome: 'proposta-alfa.pdf', contentType: 'application/pdf', tamanho: 1024 },
+    });
+    vi.mocked(projetosService.baixarProposta).mockRejectedValue(new Error('403'));
+
+    renderizar();
+    await userEvent.click(await screen.findByRole('tab', { name: 'Visão geral' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar proposta-alfa.pdf' }));
+
+    expect(await screen.findByText('Não foi possível baixar a proposta.')).toBeInTheDocument();
+  });
+
   it('should show the API message when the project is not accessible', async () => {
     mockPerfil('Gestor');
     vi.mocked(projetosService.obter).mockRejectedValue(new Error('403'));

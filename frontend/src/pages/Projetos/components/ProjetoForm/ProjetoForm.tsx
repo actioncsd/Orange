@@ -2,7 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../../shared/components/Button/Button';
-import type { CreateProjetoInput } from '../../../../shared/services/projetosService';
+import { projetosService } from '../../../../shared/services/projetosService';
+import type { AlteracaoDaProposta, CreateProjetoInput } from '../../../../shared/services/projetosService';
+import { baixarArquivo } from '../../../../shared/utils/baixarArquivo';
+import { mensagemDeErro } from '../../../../shared/utils/erroApi';
+import { PropostaAnexo } from '../PropostaAnexo/PropostaAnexo';
+import { validarArquivoDaProposta } from '../PropostaAnexo/propostaArquivo';
 import type { Conta } from '../../../../shared/types/Conta';
 import type { TipoDeProjeto } from '../../../../shared/types/Configuracao';
 import type { ProjetoDetalhe } from '../../../../shared/types/Projeto';
@@ -27,7 +32,10 @@ interface ProjetoFormProps {
   salvando?: boolean;
   /** Erros por campo devolvidos pelo servidor (ex.: código duplicado). */
   errosServidor?: ErrosProjeto;
-  onSubmit: (values: CreateProjetoInput) => void;
+  /** Percentual do envio do arquivo da proposta, enquanto ele acontece (0 a 100). */
+  progressoProposta?: number | null;
+  /** Recebe o projeto e a mudança no anexo da proposta, que só é enviada depois que o projeto é salvo. */
+  onSubmit: (values: CreateProjetoInput, proposta: AlteracaoDaProposta) => void;
   onCancelar: () => void;
 }
 
@@ -38,6 +46,7 @@ function estadoInicial(projeto?: ProjetoDetalhe): FormProjeto {
     codigoProjeto: projeto?.codigoProjeto ?? '',
     nome: projeto?.nome ?? '',
     descricao: projeto?.descricao ?? '',
+    codigoProposta: projeto?.codigoProposta ?? '',
     gerentes: Object.fromEntries((projeto?.gerentes ?? []).map((g) => [g.tipoGerenteId, g.parceiroId])),
     custoComercialPlanejado: projeto?.custoComercialPlanejado != null ? String(projeto.custoComercialPlanejado) : '',
     valorVenda: projeto?.valorVenda != null ? String(projeto.valorVenda) : '',
@@ -45,13 +54,20 @@ function estadoInicial(projeto?: ProjetoDetalhe): FormProjeto {
 }
 
 export function ProjetoForm({
-  contas, gerentes, tipos, projeto, salvando = false, errosServidor, onSubmit, onCancelar,
+  contas, gerentes, tipos, projeto, salvando = false, errosServidor, progressoProposta = null, onSubmit, onCancelar,
 }: ProjetoFormProps) {
   const id = useId();
   const ehEdicao = !!projeto;
   const elementos = useRef(new Map<CampoProjeto, HTMLElement>());
   const [form, setForm] = useState<FormProjeto>(() => estadoInicial(projeto));
   const [erros, setErros] = useState<ErrosProjeto>({});
+  /** Arquivo escolhido agora (anexa ou substitui ao salvar). */
+  const [novoArquivo, setNovoArquivo] = useState<File | null>(null);
+  /** O arquivo já salvo será removido ao salvar. */
+  const [removerArquivo, setRemoverArquivo] = useState(false);
+  const [baixandoArquivo, setBaixandoArquivo] = useState(false);
+  const arquivoSalvo = removerArquivo ? null : projeto?.arquivoProposta ?? null;
+  const arquivoExibido = novoArquivo ? { nome: novoArquivo.name, tamanho: novoArquivo.size } : arquivoSalvo;
 
   // Só os tipos ativos entram em novos projetos; o projeto em edição mantém o seu, mesmo inativo.
   const opcoesDeTipo = useMemo(
@@ -107,6 +123,39 @@ export function ProjetoForm({
     alterar('codigoProjeto', sugestao);
   }
 
+  /** Arquivo inválido mostra o erro e não substitui o que já estava no bloco. */
+  function selecionarArquivo(arquivo: File) {
+    const erro = validarArquivoDaProposta(arquivo);
+    setErros((atuais) => ({ ...atuais, arquivo: erro ?? undefined }));
+    if (erro) return;
+
+    setNovoArquivo(arquivo);
+    setRemoverArquivo(false);
+  }
+
+  function removerArquivoDaProposta() {
+    setNovoArquivo(null);
+    setRemoverArquivo(!!projeto?.arquivoProposta);
+    setErros((atuais) => ({ ...atuais, arquivo: undefined }));
+  }
+
+  async function baixarArquivoDaProposta() {
+    if (novoArquivo) {
+      baixarArquivo(novoArquivo, novoArquivo.name);
+      return;
+    }
+    if (!projeto?.arquivoProposta) return;
+
+    setBaixandoArquivo(true);
+    try {
+      baixarArquivo(await projetosService.baixarProposta(projeto.id), projeto.arquivoProposta.nome);
+    } catch (falha) {
+      setErros((atuais) => ({ ...atuais, arquivo: mensagemDeErro(falha, 'Não foi possível baixar a proposta.') }));
+    } finally {
+      setBaixandoArquivo(false);
+    }
+  }
+
   function escolherGerente(tipoGerenteId: string, parceiroId: string) {
     setForm((atual) => ({ ...atual, gerentes: { ...atual.gerentes, [tipoGerenteId]: parceiroId } }));
     setErros((atuais) => ({ ...atuais, [`gerente:${tipoGerenteId}`]: undefined, gerentes: undefined }));
@@ -131,13 +180,13 @@ export function ProjetoForm({
       nome: form.nome.trim(),
       descricao: form.descricao.trim(),
       tipoDeProjetoId: tipo.id,
-      codigoProposta: projeto?.codigoProposta ?? null,
+      codigoProposta: form.codigoProposta.trim() || null,
       custoComercialPlanejado: tipo.controlaCustoEVenda ? Number(form.custoComercialPlanejado) : null,
       valorVenda: tipo.controlaCustoEVenda ? Number(form.valorVenda) : null,
       gerentes: tipo.gerentes
         .filter((g) => form.gerentes[g.tipoGerenteId])
         .map((g) => ({ tipoGerenteId: g.tipoGerenteId, parceiroId: form.gerentes[g.tipoGerenteId] })),
-    });
+    }, novoArquivo ? { arquivo: novoArquivo } : removerArquivo ? { remover: true } : {});
   }
 
   const idDe = (campo: CampoProjeto) => `${id}-${campo.replace(':', '-')}`;
@@ -240,6 +289,38 @@ export function ProjetoForm({
           />
         ))}
       </div>
+
+      <fieldset className="border rounded p-3 mt-3">
+        <legend className="float-none w-auto fs-6 mb-0 px-1">Proposta</legend>
+        <div className="row g-3">
+          <div className="col-12 col-md-6">
+            {campo('codigoProposta', 'Código da proposta', (p) => (
+              <input
+                id={p.id} ref={p.ref} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']}
+                className={`form-control ${p.invalida ? 'is-invalid' : ''}`}
+                value={form.codigoProposta}
+                maxLength={TAMANHO_MAXIMO.codigoProposta}
+                onChange={(e) => alterar('codigoProposta', e.target.value)}
+              />
+            ), 'Opcional. Até 30 caracteres.')}
+          </div>
+          <div className="col-12">
+            <PropostaAnexo
+              arquivo={arquivoExibido}
+              pendente={!!novoArquivo}
+              remocaoPendente={removerArquivo && !novoArquivo}
+              erro={erros.arquivo}
+              progresso={progressoProposta}
+              baixando={baixandoArquivo}
+              desabilitado={salvando}
+              refEscolher={registrar('arquivo')}
+              onSelecionar={selecionarArquivo}
+              onRemover={removerArquivoDaProposta}
+              onBaixar={baixarArquivoDaProposta}
+            />
+          </div>
+        </div>
+      </fieldset>
 
       {tipo && (
         <fieldset className="mt-3">

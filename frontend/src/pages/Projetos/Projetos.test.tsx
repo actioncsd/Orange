@@ -87,6 +87,59 @@ describe('Projetos', () => {
     })));
   });
 
+  async function cadastrarComArquivo(arquivo: File) {
+    renderizar();
+    await screen.findByText('Portal');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Novo Projeto' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Conta'), 'c1');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de Projeto'), 'pf');
+    await userEvent.click(screen.getByRole('button', { name: 'Usar sugestão (PF00001)' }));
+    await userEvent.type(screen.getByLabelText('Nome do Projeto'), 'Portal');
+    await userEvent.selectOptions(screen.getByLabelText('Gerente de Projeto *'), 'p1');
+    await userEvent.upload(screen.getByLabelText('Arquivo da proposta'), arquivo);
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Projeto' }));
+  }
+
+  it('should upload the proposal file after creating the project', async () => {
+    vi.mocked(projetosService.create).mockResolvedValue(projeto);
+    vi.mocked(projetosService.enviarProposta).mockResolvedValue({ nome: 'proposta.pdf', contentType: 'application/pdf', tamanho: 3 });
+    const pdf = new File(['pdf'], 'proposta.pdf', { type: 'application/pdf' });
+
+    await cadastrarComArquivo(pdf);
+
+    await waitFor(() => expect(projetosService.enviarProposta).toHaveBeenCalledWith('proj1', pdf, expect.any(Function)));
+    expect(vi.mocked(projetosService.create).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(projetosService.enviarProposta).mock.invocationCallOrder[0]);
+    expect(await screen.findByText('Projeto cadastrado com sucesso.')).toBeInTheDocument();
+  });
+
+  it('should keep the created project and warn when the proposal file fails to upload', async () => {
+    vi.mocked(projetosService.create).mockResolvedValue(projeto);
+    vi.mocked(projetosService.enviarProposta).mockRejectedValue(new Error('rede'));
+
+    await cadastrarComArquivo(new File(['pdf'], 'proposta.pdf', { type: 'application/pdf' }));
+
+    expect(await screen.findByText(/Projeto cadastrado, mas o arquivo da proposta não foi gravado/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cadastrar Projeto' })).not.toBeInTheDocument();
+  });
+
+  it('should remove the proposal file when the edition removed it', async () => {
+    vi.mocked(projetosService.obter).mockResolvedValue({
+      ...detalhe, arquivoProposta: { nome: 'proposta.pdf', contentType: 'application/pdf', tamanho: 2048 },
+    });
+    vi.mocked(projetosService.update).mockResolvedValue(projeto);
+    renderizar();
+    await screen.findByText('Portal');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Editar Portal' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remover proposta.pdf' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => expect(projetosService.removerProposta).toHaveBeenCalledWith('proj1'));
+    expect(projetosService.enviarProposta).not.toHaveBeenCalled();
+  });
+
   it('should offer the next free code when the chosen one was taken meanwhile', async () => {
     vi.mocked(tiposProjetoService.listar)
       .mockResolvedValueOnce([tipo])
