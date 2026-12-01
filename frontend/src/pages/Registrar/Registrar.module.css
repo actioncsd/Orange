@@ -2,3 +2,9 @@
   min-height: 100svh;
   background: var(--bs-body-bg);
 }
+
+/* Uma coluna só; em 375px ocupa a largura toda sem rolagem horizontal. */
+.cartao {
+  width: 100%;
+  max-width: 440px;
+}
