@@ -25,7 +25,8 @@ function App() {
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <BrowserRouter>
+          {/* BASE_URL é '/' em dev/produção própria e '/<repo>/' no GitHub Pages. */}
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
             <Routes>
               <Route path="/" element={<RaizPublica />} />
               <Route path="/login" element={<Login />} />
