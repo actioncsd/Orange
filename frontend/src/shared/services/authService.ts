@@ -1,21 +1,23 @@
 import { api, definirTokenCsrf } from './api';
 import type { Sessao } from '../types/Auth';
 
+/** Espelha o CadastrarOrganizacaoCommand: 5 campos obrigatórios; o resto é completado depois em Organização. */
 export interface CadastrarOrganizacaoInput {
   cnpj: string;
+  /** Nome da organização. */
   nome: string;
-  razaoSocial: string;
-  endereco: string;
-  bairro: string;
-  cidade: string;
-  cep: string;
-  uf: string;
-  email: string;
-  telefone: string;
-  percentualImposto: number;
   nomeAdministrador: string;
   emailAdministrador: string;
   senha: string;
+  razaoSocial?: string;
+  endereco?: string;
+  bairro?: string;
+  cidade?: string;
+  cep?: string;
+  uf?: string;
+  email?: string;
+  telefone?: string;
+  percentualImposto?: number;
 }
 
 export const authService = {
