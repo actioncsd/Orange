@@ -1,6 +1,6 @@
 name: CI
 
-# Roda em todo PR para a main/develop. O job "frontend" é o check exigido pelo ruleset da main.
+# Roda em todo PR para a main/develop. Os jobs "frontend" e "backend" são os checks exigidos pelo ruleset da main.
 # Sem filtro de paths de propósito: um check obrigatório que não roda deixaria o PR travado.
 on:
   pull_request:
@@ -30,3 +30,18 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore ActionOrange.slnx
+      - run: dotnet build ActionOrange.slnx --no-restore --configuration Release
+      # Os testes de API usam banco em memória: não precisam de Postgres no CI.
+      - run: dotnet test ActionOrange.slnx --no-build --configuration Release
