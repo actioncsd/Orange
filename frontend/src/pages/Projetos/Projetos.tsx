@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ProjetoForm } from './components/ProjetoForm/ProjetoForm';
 import { ProjetosList } from './components/ProjetosList/ProjetosList';
+import { errosDoServidor } from './components/ProjetoForm/projetoValidacao';
+import type { ErrosProjeto } from './components/ProjetoForm/projetoValidacao';
 import { projetosService } from '../../shared/services/projetosService';
 import type { CreateProjetoInput } from '../../shared/services/projetosService';
 import { contasService } from '../../shared/services/contasService';
 import { equipeService } from '../../shared/services/equipeService';
-import type { Projeto } from '../../shared/types/Projeto';
+import { tiposProjetoService } from '../../shared/services/tiposProjetoService';
+import type { Projeto, ProjetoDetalhe } from '../../shared/types/Projeto';
 import type { Conta } from '../../shared/types/Conta';
 import type { MembroEquipe } from '../../shared/types/Equipe';
+import type { TipoDeProjeto } from '../../shared/types/Configuracao';
 import { FiltroToolbar } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import type { FiltroStatus } from '../../shared/components/FiltroToolbar/FiltroToolbar';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog/ConfirmDialog';
@@ -33,7 +37,10 @@ export function Projetos() {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [mostrarForm, setMostrarForm] = useState(false);
-  const [projetoEmEdicao, setProjetoEmEdicao] = useState<Projeto | null>(null);
+  const [abrindoForm, setAbrindoForm] = useState(false);
+  const [tipos, setTipos] = useState<TipoDeProjeto[]>([]);
+  const [projetoEmEdicao, setProjetoEmEdicao] = useState<ProjetoDetalhe | null>(null);
+  const [errosServidor, setErrosServidor] = useState<ErrosProjeto | undefined>();
   const [projetoParaAlternar, setProjetoParaAlternar] = useState<Projeto | null>(null);
 
   const carregar = useCallback(async () => {
@@ -60,23 +67,37 @@ export function Projetos() {
       .catch(() => setGerentes([]));
   }, [ehAdministrador]);
 
-  function abrirNovo() {
-    setProjetoEmEdicao(null);
-    setMostrarForm(true);
-  }
-
-  function abrirEdicao(projeto: Projeto) {
-    setProjetoEmEdicao(projeto);
-    setMostrarForm(true);
+  /**
+   * Os tipos são buscados a cada abertura: o próximo código sugerido muda conforme outros projetos são salvos.
+   * Na edição, o detalhe traz os gerentes do projeto (a lista traz só o principal).
+   */
+  async function abrirForm(projeto: Projeto | null) {
+    setAbrindoForm(true);
+    try {
+      const [listaDeTipos, detalhe] = await Promise.all([
+        tiposProjetoService.listar(),
+        projeto ? projetosService.obter(projeto.id) : Promise.resolve(null),
+      ]);
+      setTipos(listaDeTipos);
+      setProjetoEmEdicao(detalhe);
+      setErrosServidor(undefined);
+      setMostrarForm(true);
+    } catch (erro) {
+      mostrarErro(mensagemDeErro(erro, 'Não foi possível abrir o cadastro do projeto.'));
+    } finally {
+      setAbrindoForm(false);
+    }
   }
 
   function fecharForm() {
     setMostrarForm(false);
     setProjetoEmEdicao(null);
+    setErrosServidor(undefined);
   }
 
   async function salvar(values: CreateProjetoInput) {
     setSalvando(true);
+    setErrosServidor(undefined);
     try {
       if (projetoEmEdicao) {
         await projetosService.update(projetoEmEdicao.id, values);
@@ -88,7 +109,18 @@ export function Projetos() {
       fecharForm();
       await carregar();
     } catch (erro) {
-      mostrarErro(mensagemDeErro(erro, 'Não foi possível salvar o projeto. Verifique os dados informados.'));
+      const doServidor = errosDoServidor(erro);
+
+      if (Object.keys(doServidor).length === 0) {
+        mostrarErro(mensagemDeErro(erro, 'Não foi possível salvar o projeto. Verifique os dados informados.'));
+        return;
+      }
+
+      // Código já usado por outro cadastro: recarrega os tipos para o formulário sugerir o próximo livre.
+      if (doServidor.codigoProjeto && !projetoEmEdicao) {
+        await tiposProjetoService.listar().then(setTipos).catch(() => undefined);
+      }
+      setErrosServidor(doServidor);
     } finally {
       setSalvando(false);
     }
@@ -122,8 +154,10 @@ export function Projetos() {
         <ProjetoForm
           contas={contas}
           gerentes={gerentes}
-          valoresIniciais={projetoEmEdicao ?? undefined}
+          tipos={tipos}
+          projeto={projetoEmEdicao ?? undefined}
           salvando={salvando}
+          errosServidor={errosServidor}
           onSubmit={salvar}
           onCancelar={fecharForm}
         />
@@ -142,7 +176,7 @@ export function Projetos() {
           onBuscaChange={setBusca}
           status={status}
           onStatusChange={setStatus}
-          onNovo={ehAdministrador ? abrirNovo : undefined}
+          onNovo={ehAdministrador && !abrindoForm ? () => abrirForm(null) : undefined}
           novoLabel="Novo Projeto"
           buscaPlaceholder="Buscar por nome ou código..."
         />
@@ -151,7 +185,7 @@ export function Projetos() {
           : <ProjetosList
               projetos={projetos}
               podeEditarCadastro={ehAdministrador}
-              onEditar={abrirEdicao}
+              onEditar={(projeto) => { if (!abrindoForm) abrirForm(projeto); }}
               onAlternarStatus={setProjetoParaAlternar}
             />}
       </div>

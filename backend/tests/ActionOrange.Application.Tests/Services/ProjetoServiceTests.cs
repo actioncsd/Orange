@@ -304,5 +304,85 @@ public class ProjetoServiceTests
         Assert.Equal(3, dto.Tamanho);
         _arquivoPropostaRepositoryMock.Verify(r => r.AddAsync(It.IsAny<ArquivoProposta>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    private Parceiro NovoGerenteInativo()
+    {
+        var gerente = NovoGerente();
+        gerente.Inativar();
+        return gerente;
+    }
+
+    /// <summary>Projeto existente cujo gerente do tipo informado é <paramref name="gerenteAtual"/>.</summary>
+    private (Projeto Projeto, Conta Conta) ConfigurarProjetoComGerente(TipoDeProjeto tipo, Guid tipoGerenteId, Parceiro gerenteAtual)
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var projeto = Projeto.Create(OrganizacaoId, conta.Id, "PF00001", "Projeto", "", gerenteAtual.Id, tipo.Id, null, true, 1000m, 2000m, 10m);
+        _projetoRepositoryMock.Setup(r => r.GetByIdAsync(projeto.Id, It.IsAny<CancellationToken>())).ReturnsAsync(projeto);
+        _projetoGerenteRepositoryMock.Setup(r => r.ListarDoProjetoAsync(projeto.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([ProjetoGerente.Create(OrganizacaoId, projeto.Id, tipoGerenteId, gerenteAtual.Id)]);
+        _arquivoPropostaRepositoryMock.Setup(r => r.ListarMetadadosAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        return (projeto, conta);
+    }
+
+    private static AtualizarProjetoCommand Atualizacao(TipoDeProjeto tipo, Guid tipoGerenteId, Guid parceiroId)
+        => new("PF00001", "Projeto", "", tipo.Id, null, 1000m, 2000m, [new GerenteDoProjetoInput(tipoGerenteId, parceiroId)]);
+
+    [Fact]
+    public async Task CreateAsync_ComGerenteInativo_ShouldThrowCampoInvalidoSemCriar()
+    {
+        var conta = ConfigurarContaEOrganizacao();
+        var inativo = NovoGerenteInativo();
+        var tipoGerenteId = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoGerenteId, true));
+
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() => CriarService().CreateAsync(new CriarProjetoCommand(
+            conta.Id, "PF00001", "Projeto", "", tipo.Id, null, 1000m, 2000m, [new GerenteDoProjetoInput(tipoGerenteId, inativo.Id)])));
+
+        Assert.Equal("Gerentes", excecao.Campo);
+        _projetoRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Projeto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MantendoOGerenteAtualInativo_ShouldSalvar()
+    {
+        var tipoGerenteId = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoGerenteId, true));
+        var inativo = NovoGerenteInativo();
+        var (projeto, _) = ConfigurarProjetoComGerente(tipo, tipoGerenteId, inativo);
+
+        await CriarService().UpdateAsync(projeto.Id, Atualizacao(tipo, tipoGerenteId, inativo.Id));
+
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_EscolhendoUmGerenteInativoQueNaoEraOAtual_ShouldThrowCampoInvalidoSemSalvar()
+    {
+        var tipoGerenteId = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoGerenteId, true));
+        var atual = NovoGerente();
+        var inativo = NovoGerenteInativo();
+        var (projeto, _) = ConfigurarProjetoComGerente(tipo, tipoGerenteId, atual);
+
+        var excecao = await Assert.ThrowsAsync<CampoInvalidoException>(() =>
+            CriarService().UpdateAsync(projeto.Id, Atualizacao(tipo, tipoGerenteId, inativo.Id)));
+
+        Assert.Equal("Gerentes", excecao.Campo);
+        _unitOfWorkMock.Verify(u => u.SalvarAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MovendoOGerenteInativoParaOutroTipoDeGerente_ShouldThrowCampoInvalido()
+    {
+        var tipoPrincipal = Guid.NewGuid();
+        var tipoTecnico = Guid.NewGuid();
+        var tipo = ConfigurarTipo(true, (tipoPrincipal, false), (tipoTecnico, false));
+        var inativo = NovoGerenteInativo();
+        var (projeto, _) = ConfigurarProjetoComGerente(tipo, tipoPrincipal, inativo);
+
+        await Assert.ThrowsAsync<CampoInvalidoException>(() =>
+            CriarService().UpdateAsync(projeto.Id, Atualizacao(tipo, tipoTecnico, inativo.Id)));
+    }
 }
 

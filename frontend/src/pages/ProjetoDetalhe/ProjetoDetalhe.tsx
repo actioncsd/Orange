@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { FiArrowLeft } from 'react-icons/fi';
 import { EquipeProjeto } from './components/EquipeProjeto/EquipeProjeto';
@@ -70,6 +70,10 @@ export function ProjetoDetalhe() {
   const horasPlanejadas = alocacoesAtivas.reduce((total, alocacao) => total + alocacao.quantidadeHorasParceiro, 0);
   const horasApontadas = equipe.reduce((total, alocacao) => total + alocacao.horasApontadas, 0);
   const custoPlanejadoEquipe = alocacoesAtivas.reduce((total, alocacao) => total + alocacao.custoParceiroProjeto, 0);
+  // Projetos antigos podem não ter a lista de gerentes por tipo; nesse caso mostra o gerente principal.
+  const gerentes = projeto.gerentes.length > 0
+    ? projeto.gerentes
+    : [{ tipoGerenteId: '', tipoGerenteNome: 'Gerente', parceiroId: projeto.gerenteResponsavelId, parceiroNome: projeto.gerenteNome, obrigatorio: true }];
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -81,7 +85,10 @@ export function ProjetoDetalhe() {
           <h2 className="h4 mb-0">{projeto.codigoProjeto} — {projeto.nome}</h2>
           <span className={`badge ${projeto.ativo ? 'text-bg-success' : 'text-bg-secondary'}`}>{projeto.ativo ? 'Ativo' : 'Inativo'}</span>
         </div>
-        <p className="text-muted small mb-0">Cliente {projeto.contaNome} · Gerente {projeto.gerenteNome}</p>
+        <p className="text-muted small mb-0">
+          Cliente {projeto.contaNome} · {projeto.tipoProjeto}
+          {gerentes.map((g) => ` · ${g.tipoGerenteNome}: ${g.parceiroNome}`).join('')}
+        </p>
       </div>
 
       <div className="card border-0 shadow-sm">
@@ -118,14 +125,24 @@ export function ProjetoDetalhe() {
                   <dd className="col-sm-7 col-lg-9">{projeto.descricao}</dd>
                 </>
               )}
-              <dt className="col-sm-5 col-lg-3">Valor de venda</dt>
-              <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.valorVenda)}</dd>
-              <dt className="col-sm-5 col-lg-3">Custo comercial planejado</dt>
-              <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.custoComercialPlanejado)}</dd>
-              <dt className="col-sm-5 col-lg-3">Impostos</dt>
-              <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.impostos)}</dd>
-              <dt className="col-sm-5 col-lg-3">Margem planejada</dt>
-              <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.margemPlanejada)}</dd>
+              {gerentes.map((g) => (
+                <Fragment key={g.tipoGerenteId || 'principal'}>
+                  <dt className="col-sm-5 col-lg-3">{g.tipoGerenteNome}</dt>
+                  <dd className="col-sm-7 col-lg-9">{g.parceiroNome}</dd>
+                </Fragment>
+              ))}
+              {projeto.controlaCustoEVenda && (
+                <>
+                  <dt className="col-sm-5 col-lg-3">Valor de venda</dt>
+                  <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.valorVenda)}</dd>
+                  <dt className="col-sm-5 col-lg-3">Custo comercial planejado</dt>
+                  <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.custoComercialPlanejado)}</dd>
+                  <dt className="col-sm-5 col-lg-3">Impostos</dt>
+                  <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.impostos)}</dd>
+                  <dt className="col-sm-5 col-lg-3">Margem planejada</dt>
+                  <dd className="col-sm-7 col-lg-9">{formatarMoeda(projeto.margemPlanejada)}</dd>
+                </>
+              )}
               <dt className="col-sm-5 col-lg-3">Custo planejado da equipe</dt>
               <dd className="col-sm-7 col-lg-9">{formatarMoeda(custoPlanejadoEquipe)}</dd>
               <dt className="col-sm-5 col-lg-3">Horas (apontadas / planejadas)</dt>

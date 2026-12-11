@@ -73,6 +73,11 @@ public class EquipeService(
 
         await GarantirQueNaoEhOUltimoAdministradorAsync(membro, cancellationToken);
 
+        // Mesma regra da troca de função: gerente de projeto ativo não sai sem que o projeto receba outro gerente.
+        if (await projetoRepository.ExisteAtivoComGerenteAsync(membro.Id, cancellationToken))
+            throw new DomainException(
+                "Esta pessoa é gerente de projetos ativos. Troque o gerente desses projetos antes de inativá-la.");
+
         membro.Inativar();
         await parceiroRepository.UpdateAsync(membro, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
