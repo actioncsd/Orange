@@ -63,7 +63,8 @@ public class ArquivoProposta : ITenantEntity
         if (string.IsNullOrWhiteSpace(nome))
             throw new CampoInvalidoException("Arquivo", "Nome do arquivo é obrigatório.");
 
-        var nomeLimpo = Path.GetFileName(nome.Trim());
+        // No Linux "\" não é separador: normaliza para o caminho do Windows também ser removido.
+        var nomeLimpo = Path.GetFileName(nome.Trim().Replace('\\', '/'));
 
         if (nomeLimpo.Length > TamanhoMaximoNome)
             throw new CampoInvalidoException("Arquivo", $"Nome do arquivo deve ter no máximo {TamanhoMaximoNome} caracteres.");

@@ -1,4 +1,5 @@
 using ActionOrange.Application.Ports.Outbound;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Configuration;
