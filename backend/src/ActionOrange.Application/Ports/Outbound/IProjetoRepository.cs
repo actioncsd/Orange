@@ -14,6 +14,8 @@ public interface IProjetoRepository
     Task<Projeto?> GetByIdIgnorandoTenantAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Projeto>> SearchAsync(FiltroProjeto filtro, CancellationToken cancellationToken = default);
+    /// <summary>Projetos da organização rastreados, para recalcular impostos e margem quando o % imposto muda.</summary>
+    Task<IReadOnlyList<Projeto>> ListarDaOrganizacaoAsync(Guid organizacaoId, CancellationToken cancellationToken = default);
 
     /// <summary>O código do projeto é único dentro da organização autenticada.</summary>
     Task<bool> ExisteComCodigoAsync(string codigoProjeto, Guid? ignorarProjetoId = null, CancellationToken cancellationToken = default);
