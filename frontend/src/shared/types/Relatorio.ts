@@ -19,6 +19,12 @@ export interface RelatorioProjeto {
   totaisPorConsultor: RelatorioTotalConsultor[];
   horasTotais: number;
   custoTotal: number;
+  /** Valores planejados só fazem sentido quando o tipo do projeto controla custo e venda (US-04C). */
+  controlaCustoEVenda: boolean;
+  custoComercialPlanejado: number | null;
+  valorVenda: number | null;
+  impostos: number | null;
+  margemPlanejada: number | null;
 }
 
 export interface RelatorioParceiro {

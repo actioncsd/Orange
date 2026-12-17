@@ -35,11 +35,25 @@ describe('ProjetosList', () => {
     expect(screen.getByRole('switch', { name: 'Inativar Projeto X' })).toBeInTheDocument();
   });
 
-  it('should show a dash for the values of a type that does not control cost and sale', () => {
+  it('should hide the value columns when no listed project controls cost and sale', () => {
     renderizar({
       projetos: [{ ...projeto, controlaCustoEVenda: false, custoComercialPlanejado: null, valorVenda: null, impostos: null, margemPlanejada: null }],
     });
 
+    expect(screen.queryByText('Valor de Venda')).not.toBeInTheDocument();
+    expect(screen.queryByText('Margem Planejada')).not.toBeInTheDocument();
+  });
+
+  it('should keep the value columns with a dash for a project whose type does not control them', () => {
+    const semControle: Projeto = {
+      ...projeto, id: 'proj2', codigoProjeto: 'AMS00001', nome: 'Projeto AMS', controlaCustoEVenda: false,
+      custoComercialPlanejado: null, valorVenda: null, impostos: null, margemPlanejada: null,
+    };
+
+    renderizar({ projetos: [projeto, semControle] });
+
+    expect(screen.getByText('Valor de Venda')).toBeInTheDocument();
+    expect(screen.getByText('Margem Planejada')).toBeInTheDocument();
     expect(screen.getAllByText('—')).toHaveLength(2);
   });
 

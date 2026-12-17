@@ -16,6 +16,9 @@ export function ProjetosList({ projetos, podeEditarCadastro = false, onEditar, o
     return <p className="text-muted text-center py-4 mb-0">Nenhum projeto encontrado.</p>;
   }
 
+  // Colunas de valores só interessam quando algum projeto listado é de um tipo que controla custo e venda (US-04C).
+  const exibirValores = projetos.some((projeto) => projeto.controlaCustoEVenda);
+
   return (
     <div className="table-responsive">
       <table className="table table-hover align-middle mb-0">
@@ -23,8 +26,8 @@ export function ProjetosList({ projetos, podeEditarCadastro = false, onEditar, o
           <tr>
             <th>Código</th>
             <th>Nome</th>
-            <th>Valor de Venda</th>
-            <th>Margem Planejada</th>
+            {exibirValores && <th>Valor de Venda</th>}
+            {exibirValores && <th>Margem Planejada</th>}
             <th>Status</th>
             <th className="text-end">Ações</th>
           </tr>
@@ -36,8 +39,8 @@ export function ProjetosList({ projetos, podeEditarCadastro = false, onEditar, o
               <td>
                 <Link to={`/projetos/${projeto.id}`} className="text-decoration-none">{projeto.nome}</Link>
               </td>
-              <td>{formatarMoeda(projeto.valorVenda)}</td>
-              <td>{formatarMoeda(projeto.margemPlanejada)}</td>
+              {exibirValores && <td>{formatarMoeda(projeto.valorVenda)}</td>}
+              {exibirValores && <td>{formatarMoeda(projeto.margemPlanejada)}</td>}
               <td>
                 {podeEditarCadastro && onAlternarStatus ? (
                   <div className="form-check form-switch mb-0">
