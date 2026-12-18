@@ -1,16 +1,24 @@
 import { api } from './api';
-import type { Projeto, ProjetoDetalhe, TipoProjeto } from '../types/Projeto';
+import type { Projeto, ProjetoDetalhe } from '../types/Projeto';
 import type { AdicionarNaEquipeInput, AlocacaoEquipe, AtualizarAlocacaoInput, MembroDisponivel } from '../types/Equipe';
+
+export interface GerenteDoProjetoInput {
+  tipoGerenteId: string;
+  /** Membro da organização com função de gerente. */
+  parceiroId: string;
+}
 
 export interface CreateProjetoInput {
   contaId: string;
   codigoProjeto: string;
   nome: string;
   descricao: string;
-  gerenteResponsavelId: string;
-  tipoProjeto: TipoProjeto;
-  custoComercialPlanejado: number;
-  valorVenda: number;
+  tipoDeProjetoId: string;
+  codigoProposta: string | null;
+  /** Só são enviados quando o tipo controla custo e venda; nos demais vão nulos. */
+  custoComercialPlanejado: number | null;
+  valorVenda: number | null;
+  gerentes: GerenteDoProjetoInput[];
 }
 
 export type UpdateProjetoInput = Omit<CreateProjetoInput, 'contaId'>;

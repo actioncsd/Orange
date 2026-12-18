@@ -7,7 +7,8 @@ import type { Projeto } from '../../types/Projeto';
 const projetos: Projeto[] = [
   {
     id: 'proj1', organizacaoId: 'o1', contaId: 'c1', codigoProjeto: 'P001', nome: 'Projeto X', descricao: '', gerenteResponsavelId: 'g1',
-    tipoProjeto: 'Ams', custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
+    tipoDeProjetoId: 't1', tipoProjeto: 'Projeto Fechado', tipoProjetoSigla: 'PF', controlaCustoEVenda: true, codigoProposta: null,
+    temArquivoProposta: false, custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 100, margemPlanejada: 900, ativo: true,
   },
 ];
 

@@ -16,8 +16,15 @@ vi.mock('../../shared/services/convitesService');
 vi.mock('../../shared/context/AuthContext');
 
 const projeto: ProjetoDetalheType = {
-  id: 'proj1', codigoProjeto: 'P001', nome: 'Portal', descricao: '', tipoProjeto: 'Ams', contaId: 'c1', contaNome: 'Cliente X',
-  gerenteResponsavelId: 'g1', gerenteNome: 'Gestora', custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 200,
+  id: 'proj1', codigoProjeto: 'P001', nome: 'Portal', descricao: '', tipoDeProjetoId: 't1', tipoProjeto: 'Projeto Fechado',
+  tipoProjetoSigla: 'PF', controlaCustoEVenda: true, contaId: 'c1', contaNome: 'Cliente X',
+  gerenteResponsavelId: 'g1', gerenteNome: 'Gestora',
+  gerentes: [
+    { tipoGerenteId: 'tg1', tipoGerenteNome: 'Gerente de Projeto', parceiroId: 'g1', parceiroNome: 'Gestora', obrigatorio: true },
+    { tipoGerenteId: 'tg2', tipoGerenteNome: 'Gerente Técnico', parceiroId: 'g2', parceiroNome: 'Bruno', obrigatorio: false },
+  ],
+  codigoProposta: null, arquivoProposta: null,
+  custoComercialPlanejado: 1000, valorVenda: 2000, impostos: 200,
   margemPlanejada: 800, ativo: true, podeEditarCadastro: false,
 };
 
@@ -68,6 +75,23 @@ describe('ProjetoDetalhe', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Visão geral' }));
     expect(screen.getByText('Custo planejado da equipe')).toBeInTheDocument();
+  });
+
+  it('should show the type and every manager of the project, and hide values when the type does not control them', async () => {
+    mockPerfil('Gestor');
+    vi.mocked(projetosService.obter).mockResolvedValue({
+      ...projeto, controlaCustoEVenda: false, custoComercialPlanejado: null, valorVenda: null, impostos: null, margemPlanejada: null,
+    });
+
+    renderizar();
+    expect(await screen.findByText(/Gerente de Projeto: Gestora · Gerente Técnico: Bruno/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Visão geral' }));
+    const painel = screen.getByRole('tabpanel');
+    expect(within(painel).getByText('Projeto Fechado')).toBeInTheDocument();
+    expect(within(painel).getByText('Gerente Técnico')).toBeInTheDocument();
+    expect(within(painel).getByText('Bruno')).toBeInTheDocument();
+    expect(within(painel).queryByText('Valor de venda')).not.toBeInTheDocument();
   });
 
   it('should restrict a manager to invite collaborators to this project only', async () => {

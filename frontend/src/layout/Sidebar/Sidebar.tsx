@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import type { IconType } from 'react-icons';
-import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield } from 'react-icons/fi';
+import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield, FiSliders, FiTag } from 'react-icons/fi';
 import { useAuth } from '../../shared/context/AuthContext';
 import { PERFIS } from '../../shared/types/Auth';
 import type { Perfil } from '../../shared/types/Auth';
@@ -44,6 +44,15 @@ const SECOES: Secao[] = [
       { to: '/equipe', label: 'Equipe', Icon: FiUsers, perfis: ['Administrador'] },
       { to: '/contas', label: 'Contas', Icon: FiBriefcase, perfis: ['Administrador'] },
       { to: '/organizacao', label: 'Organização', Icon: FiHome, perfis: ['Administrador'] },
+    ],
+  },
+  {
+    titulo: 'Configurações',
+    descricao: 'Padrões da organização ativa',
+    tipo: 'organizacao',
+    itens: [
+      { to: '/configuracoes/tipos-gerente', label: 'Tipos de Gerente', Icon: FiSliders, perfis: ['Administrador'] },
+      { to: '/configuracoes/tipos-projeto', label: 'Tipos de Projeto', Icon: FiTag, perfis: ['Administrador'] },
     ],
   },
   {

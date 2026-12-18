@@ -7,8 +7,9 @@ const formatadorDataCompleta = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'UTC',
 });
 
-export function formatarMoeda(valor: number): string {
-  return formatadorMoeda.format(valor);
+/** Valores ausentes (ex.: projeto de tipo que não controla custo e venda) aparecem como "—". */
+export function formatarMoeda(valor: number | null | undefined): string {
+  return valor == null ? '—' : formatadorMoeda.format(valor);
 }
 
 export function formatarHoras(valor: number): string {

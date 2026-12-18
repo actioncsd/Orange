@@ -16,6 +16,8 @@ import { ProjetoDetalhe } from './pages/ProjetoDetalhe/ProjetoDetalhe';
 import { Equipe } from './pages/Equipe/Equipe';
 import { Contas } from './pages/Contas/Contas';
 import { Organizacao } from './pages/Organizacao/Organizacao';
+import { TiposGerente } from './pages/Configuracoes/TiposGerente/TiposGerente';
+import { TiposProjeto } from './pages/Configuracoes/TiposProjeto/TiposProjeto';
 import { Relatorios } from './pages/Relatorios/Relatorios';
 import { NovaOrganizacao } from './pages/NovaOrganizacao/NovaOrganizacao';
 import { Plataforma } from './pages/Plataforma/Plataforma';
@@ -61,6 +63,9 @@ function App() {
                     <Route path="/equipe" element={<Equipe />} />
                     <Route path="/contas" element={<Contas />} />
                     <Route path="/organizacao" element={<Organizacao />} />
+                    <Route path="/configuracoes" element={<Navigate to="/configuracoes/tipos-gerente" replace />} />
+                    <Route path="/configuracoes/tipos-gerente" element={<TiposGerente />} />
+                    <Route path="/configuracoes/tipos-projeto" element={<TiposProjeto />} />
                     {/* Endereços antigos: Parceiros e Usuários viraram a Equipe da organização. */}
                     <Route path="/parceiros" element={<Navigate to="/equipe" replace />} />
                     <Route path="/usuarios" element={<Navigate to="/equipe" replace />} />
