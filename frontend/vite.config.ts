@@ -3,8 +3,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Caminho público do app. '/' por padrão; o deploy no GitHub Pages define VITE_BASE='/<repo>/'.
+const base = process.env.VITE_BASE ?? '/'
+
 // https://vite.dev/config/
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -18,7 +22,8 @@ export default defineConfig({
         background_color: '#12141c',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         lang: 'pt-BR',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

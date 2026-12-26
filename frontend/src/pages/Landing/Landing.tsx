@@ -77,7 +77,7 @@ export function Landing() {
             </div>
             <div className="col-12 col-lg-6">
               <img
-                src="/landing/dashboard.webp"
+                src={`${import.meta.env.BASE_URL}landing/dashboard.webp`}
                 alt="Tela de Dashboard do Action Orange com horas e custo por projeto"
                 width={1280}
                 height={720}
