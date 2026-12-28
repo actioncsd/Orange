@@ -14,6 +14,7 @@ import { Dashboard } from './pages/Dashboard/Dashboard';
 import { Projetos } from './pages/Projetos/Projetos';
 import { ProjetoDetalhe } from './pages/ProjetoDetalhe/ProjetoDetalhe';
 import { Equipe } from './pages/Equipe/Equipe';
+import { Vinculos } from './pages/Vinculos/Vinculos';
 import { Contas } from './pages/Contas/Contas';
 import { Organizacao } from './pages/Organizacao/Organizacao';
 import { TiposGerente } from './pages/Configuracoes/TiposGerente/TiposGerente';
@@ -53,10 +54,11 @@ function App() {
                     <Route path="/relatorios" element={<Relatorios />} />
                   </Route>
 
-                  {/* O Gestor gerencia a equipe dos projetos em que é o gerente responsável. */}
+                  {/* O Gestor gerencia a equipe e vê os vínculos dos projetos em que é o gerente responsável. */}
                   <Route element={<ProtectedRoute perfisPermitidos={['Administrador', 'Gestor']} />}>
                     <Route path="/projetos" element={<Projetos />} />
                     <Route path="/projetos/:id" element={<ProjetoDetalhe />} />
+                    <Route path="/equipe/vinculos" element={<Vinculos />} />
                   </Route>
 
                   <Route element={<ProtectedRoute perfisPermitidos={['Administrador']} />}>

@@ -52,6 +52,21 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Tipos de Projeto' })).not.toBeInTheDocument();
   });
 
+  it('should show the links matrix to administrators and managers, but not to collaborators', () => {
+    const base = { id: 'u5', organizacaoId: 'o1', parceiroId: 'p5', nome: 'Ana', email: 'a@x.com' };
+
+    const admin = renderizar({ ...base, perfil: 'Administrador' }, false);
+    expect(screen.getByRole('link', { name: 'Vínculos' })).toHaveAttribute('href', '/equipe/vinculos');
+    admin.unmount();
+
+    const gestor = renderizar({ ...base, perfil: 'Gestor' }, false);
+    expect(screen.getByRole('link', { name: 'Vínculos' })).toBeInTheDocument();
+    gestor.unmount();
+
+    renderizar({ ...base, perfil: 'Colaborador' }, false);
+    expect(screen.queryByRole('link', { name: 'Vínculos' })).not.toBeInTheDocument();
+  });
+
   it('should show both areas to a platform admin who is also a member of an organization', () => {
     renderizar({ id: 'u3', organizacaoId: 'o1', parceiroId: 'p3', nome: 'Ana', email: 'a@x.com', perfil: 'Colaborador' }, true);
 

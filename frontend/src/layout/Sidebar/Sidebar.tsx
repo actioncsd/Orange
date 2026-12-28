@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import type { IconType } from 'react-icons';
-import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield, FiSliders, FiTag } from 'react-icons/fi';
+import { FiClock, FiFolder, FiUsers, FiBriefcase, FiHome, FiBarChart2, FiFileText, FiLayers, FiShield, FiSliders, FiTag, FiGrid } from 'react-icons/fi';
 import { useAuth } from '../../shared/context/AuthContext';
 import { PERFIS } from '../../shared/types/Auth';
 import type { Perfil } from '../../shared/types/Auth';
@@ -11,6 +11,8 @@ interface NavItem {
   label: string;
   Icon: IconType;
   perfis: readonly Perfil[];
+  /** Só fica ativo no endereço exato: outro item do menu usa um endereço abaixo deste. */
+  exato?: boolean;
 }
 
 interface Secao {
@@ -41,7 +43,8 @@ const SECOES: Secao[] = [
       { to: '/dashboard', label: 'Dashboard', Icon: FiBarChart2, perfis: PERFIS },
       { to: '/relatorios', label: 'Relatórios', Icon: FiFileText, perfis: PERFIS },
       { to: '/projetos', label: 'Projetos', Icon: FiFolder, perfis: ['Administrador', 'Gestor'] },
-      { to: '/equipe', label: 'Equipe', Icon: FiUsers, perfis: ['Administrador'] },
+      { to: '/equipe', label: 'Equipe', Icon: FiUsers, perfis: ['Administrador'], exato: true },
+      { to: '/equipe/vinculos', label: 'Vínculos', Icon: FiGrid, perfis: ['Administrador', 'Gestor'] },
       { to: '/contas', label: 'Contas', Icon: FiBriefcase, perfis: ['Administrador'] },
       { to: '/organizacao', label: 'Organização', Icon: FiHome, perfis: ['Administrador'] },
     ],
@@ -90,10 +93,11 @@ export function Sidebar({ aberta, onFechar }: { aberta: boolean; onFechar: () =>
           {secoesVisiveis.map((secao) => (
             <div key={secao.titulo} className="d-flex flex-column gap-1" role="group" aria-label={secao.titulo}>
               <div className={`${styles.secao} px-2`} title={secao.descricao}>{secao.titulo}</div>
-              {secao.itens.map(({ to, label, Icon }) => (
+              {secao.itens.map(({ to, label, Icon, exato }) => (
                 <NavLink
                   key={to}
                   to={to}
+                  end={exato}
                   className={({ isActive }) => `${styles.link} d-flex align-items-center gap-2 px-2 py-2 rounded-2 ${isActive ? styles.linkActive : ''}`}
                   onClick={onFechar}
                 >

@@ -36,6 +36,11 @@ body {
   --bs-btn-hover-border-color: color-mix(in srgb, var(--bs-primary) 85%, black);
 }
 
+/* O Bootstrap não tem esta classe: permite que um item flex encolha, para o conteúdo largo rolar dentro dele. */
+.min-w-0 {
+  min-width: 0;
+}
+
 a {
   color: var(--bs-primary);
 }
