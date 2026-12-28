@@ -12,6 +12,7 @@ public class TipoDeProjetoService(
     ITipoDeProjetoRepository repository,
     ITipoGerenteRepository tipoGerenteRepository,
     IProjetoRepository projetoRepository,
+    IOrganizacaoRepository organizacaoRepository,
     IUnitOfWork unitOfWork,
     ITenantContext tenantContext) : ITipoDeProjetoService
 {
@@ -56,6 +57,7 @@ public class TipoDeProjetoService(
         var jaVinculados = tipo.Gerentes.Select(g => g.TipoGerenteId).ToHashSet();
         var gerentes = comando.Gerentes.Select(g => (g.TipoGerenteId, g.Obrigatorio)).ToList();
         var possuiProjetos = await repository.PossuiProjetosAsync(tipo.Id, cancellationToken);
+        var controlavaCustoEVenda = tipo.ControlaCustoEVenda;
 
         tipo.Atualizar(comando.Nome, comando.Sigla, comando.ControlaCustoEVenda, possuiProjetos, gerentes);
 
@@ -63,9 +65,30 @@ public class TipoDeProjetoService(
         await GarantirTiposDeGerenteAtivosAsync(gerentes.Select(g => g.TipoGerenteId), jaVinculados, cancellationToken);
 
         await repository.UpdateAsync(tipo, cancellationToken);
+
+        if (possuiProjetos && tipo.ControlaCustoEVenda && !controlavaCustoEVenda)
+            await RecalcularImpostosDosProjetosAsync(tipo, cancellationToken);
+
         await unitOfWork.SalvarAsync(cancellationToken);
 
         return await MontarDtoAsync(tipo, cancellationToken);
+    }
+
+    /// <summary>
+    /// Projetos de tipos desligados ficam fora do recálculo quando o % imposto da organização muda: ao religar o tipo,
+    /// os valores gravados voltam a aparecer e precisam usar o percentual vigente.
+    /// </summary>
+    private async Task RecalcularImpostosDosProjetosAsync(TipoDeProjeto tipo, CancellationToken cancellationToken)
+    {
+        var organizacao = await organizacaoRepository.GetByIdAsync(tipo.OrganizacaoId, cancellationToken)
+            ?? throw new RecursoNaoEncontradoException("Organização não encontrada.");
+        var projetos = await projetoRepository.ListarDaOrganizacaoAsync(tipo.OrganizacaoId, cancellationToken);
+
+        foreach (var projeto in projetos.Where(p => p.TipoDeProjetoId == tipo.Id))
+        {
+            projeto.RecalcularImpostosEMargem(organizacao.PercentualImposto);
+            await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        }
     }
 
     public async Task<TipoDeProjetoDto> AtivarAsync(Guid id, CancellationToken cancellationToken = default)

@@ -10,7 +10,12 @@ public record RelatorioProjetoDto(
     IReadOnlyList<RelatorioApontamentoDto> Detalhamento,
     IReadOnlyList<RelatorioTotalConsultorDto> TotaisPorConsultor,
     decimal HorasTotais,
-    decimal CustoTotal);
+    decimal CustoTotal,
+    bool ControlaCustoEVenda,
+    decimal? CustoComercialPlanejado,
+    decimal? ValorVenda,
+    decimal? Impostos,
+    decimal? MargemPlanejada);
 
 public record RelatorioParceiroDto(
     string NomeParceiro,

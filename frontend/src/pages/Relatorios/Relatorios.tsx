@@ -112,6 +112,21 @@ export function Relatorios() {
           {ehAdmin && relatorioProjeto && (
             <div className="card p-3 p-md-4 border-0 shadow-sm">
               <h2 className="h5 mb-1">{relatorioProjeto.codigoProjeto} — {relatorioProjeto.nomeProjeto}</h2>
+              {relatorioProjeto.controlaCustoEVenda && (
+                <>
+                  <h3 className="h6 text-muted mt-3 mb-2">Valores planejados</h3>
+                  <dl className="row mb-0">
+                    <dt className="col-sm-6 col-md-3">Valor de venda</dt>
+                    <dd className="col-sm-6 col-md-3">{formatarMoeda(relatorioProjeto.valorVenda)}</dd>
+                    <dt className="col-sm-6 col-md-3">Custo comercial planejado</dt>
+                    <dd className="col-sm-6 col-md-3">{formatarMoeda(relatorioProjeto.custoComercialPlanejado)}</dd>
+                    <dt className="col-sm-6 col-md-3">Impostos</dt>
+                    <dd className="col-sm-6 col-md-3">{formatarMoeda(relatorioProjeto.impostos)}</dd>
+                    <dt className="col-sm-6 col-md-3">Margem planejada</dt>
+                    <dd className="col-sm-6 col-md-3">{formatarMoeda(relatorioProjeto.margemPlanejada)}</dd>
+                  </dl>
+                </>
+              )}
               <h3 className="h6 text-muted mt-3 mb-2">Total por consultor</h3>
               {relatorioProjeto.totaisPorConsultor.length === 0 ? (
                 <p className="text-muted mb-0">Sem apontamentos no período.</p>

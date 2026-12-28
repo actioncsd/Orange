@@ -25,3 +25,10 @@ export function formatarData(dataIso: string | null): string {
   if (!dataIso) return 'Sem apontamentos';
   return formatadorDataCompleta.format(new Date(dataIso));
 }
+
+/** Tamanho de arquivo legível, ex.: "2,1 MB" ou "350 KB". */
+export function formatarTamanhoDeArquivo(bytes: number): string {
+  const umMb = 1024 * 1024;
+  if (bytes < umMb) return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('pt-BR')} KB`;
+  return `${(bytes / umMb).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+}

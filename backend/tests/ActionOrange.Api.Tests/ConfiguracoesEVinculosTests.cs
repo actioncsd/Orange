@@ -218,6 +218,55 @@ public class ConfiguracoesEVinculosTests(CustomWebApplicationFactory factory) : 
     }
 
     [Fact]
+    public async Task TipoDeProjeto_ReligandoCustoEVenda_ShouldRecalcularImpostosComPercentualVigente()
+    {
+        var (admin, organizacaoId) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());
+        var gerente = await TestAuthHelper.CriarGerenteAsync(factory, admin);
+        var tipoGerente = await CriarTipoDeGerenteAsync(admin, "Gerente de Projeto");
+        var tipoId = await IdAsync(await CriarTipoDeProjetoAsync(admin, "Projeto Fechado", "PF", true, (tipoGerente, true)));
+        var outroTipoId = await IdAsync(await CriarTipoDeProjetoAsync(admin, "AMS", "AMS", false, (tipoGerente, true)));
+        var contaId = await TestAuthHelper.CriarContaAsync(admin);
+        object[] gerentes = [new { tipoGerenteId = tipoGerente, parceiroId = gerente }];
+        var projetoId = await IdAsync(await admin.PostAsJsonAsync("/api/projetos", NovoProjeto(contaId, "PF-1", tipoId, gerentes)));
+        var outroProjetoId = await IdAsync(await admin.PostAsJsonAsync("/api/projetos", NovoProjeto(contaId, "AMS-1", outroTipoId, gerentes, custo: null, venda: null)));
+
+        async Task DefinirControleAsync(bool controlaCustoEVenda)
+            => (await admin.PutAsJsonAsync($"/api/configuracoes/tipos-projeto/{tipoId}", new
+            {
+                nome = "Projeto Fechado",
+                sigla = "PF",
+                controlaCustoEVenda,
+                gerentes = new[] { new { tipoGerenteId = tipoGerente, obrigatorio = true } },
+            })).EnsureSuccessStatusCode();
+
+        await DefinirControleAsync(false);
+        (await admin.PutAsJsonAsync($"/api/organizacoes/{organizacaoId}", new
+        {
+            nome = "Org",
+            razaoSocial = "Org Ltda",
+            endereco = "Rua",
+            bairro = "Centro",
+            cidade = "SP",
+            cep = "01000000",
+            uf = "SP",
+            email = "o@o.com",
+            telefone = "11987654321",
+            percentualImposto = 30,
+        })).EnsureSuccessStatusCode();
+        var desligado = await admin.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoId}");
+        await DefinirControleAsync(true);
+        var religado = await admin.GetFromJsonAsync<JsonElement>($"/api/projetos/{projetoId}");
+        var outroProjeto = await admin.GetFromJsonAsync<JsonElement>($"/api/projetos/{outroProjetoId}");
+
+        Assert.Equal(JsonValueKind.Null, desligado.GetProperty("impostos").ValueKind);
+        Assert.Equal(1000m, religado.GetProperty("custoComercialPlanejado").GetDecimal());
+        Assert.Equal(2000m, religado.GetProperty("valorVenda").GetDecimal());
+        Assert.Equal(600m, religado.GetProperty("impostos").GetDecimal());
+        Assert.Equal(400m, religado.GetProperty("margemPlanejada").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, outroProjeto.GetProperty("impostos").ValueKind);
+    }
+
+    [Fact]
     public async Task Proposta_ShouldEnviarBaixarSubstituirERemover()
     {
         var (admin, _) = await TestAuthHelper.ClienteAutenticadoComoAdministradorAsync(factory.CreateClient());

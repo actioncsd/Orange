@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios';
 import type { TipoDeProjeto } from '../../../../shared/types/Configuracao';
 
 /** Campos fixos do formulário; os gerentes usam a chave `gerente:<tipoGerenteId>`. */
-export type CampoFixo = 'contaId' | 'tipoDeProjetoId' | 'codigoProjeto' | 'nome' | 'descricao' | 'gerentes' | 'custoComercialPlanejado' | 'valorVenda';
+export type CampoFixo = 'contaId' | 'tipoDeProjetoId' | 'codigoProjeto' | 'nome' | 'descricao' | 'codigoProposta' | 'arquivo' | 'gerentes' | 'custoComercialPlanejado' | 'valorVenda';
 export type CampoProjeto = CampoFixo | `gerente:${string}`;
 export type ErrosProjeto = Partial<Record<CampoProjeto, string>>;
 
@@ -12,6 +12,7 @@ export interface FormProjeto {
   codigoProjeto: string;
   nome: string;
   descricao: string;
+  codigoProposta: string;
   /** tipoGerenteId -> parceiroId escolhido ('' = nenhum). */
   gerentes: Record<string, string>;
   custoComercialPlanejado: string;
@@ -19,7 +20,7 @@ export interface FormProjeto {
 }
 
 /** Limites do back (ProjetoValidators e Projeto). */
-export const TAMANHO_MAXIMO = { nome: 40, descricao: 100, codigoProjeto: 20 } as const;
+export const TAMANHO_MAXIMO = { nome: 40, descricao: 100, codigoProjeto: 20, codigoProposta: 30 } as const;
 
 export const MSG_CONTA = 'Selecione a conta.';
 export const MSG_TIPO = 'Selecione o tipo de projeto.';
@@ -28,6 +29,7 @@ export const MSG_CODIGO_INVALIDO = 'Código deve ter até 20 caracteres, apenas 
 export const MSG_NOME_OBRIGATORIO = 'Nome é obrigatório.';
 export const MSG_NOME_LONGO = `Nome deve ter no máximo ${TAMANHO_MAXIMO.nome} caracteres.`;
 export const MSG_DESCRICAO_LONGA = `Descrição deve ter no máximo ${TAMANHO_MAXIMO.descricao} caracteres.`;
+export const MSG_CODIGO_PROPOSTA_LONGO = `Código da proposta deve ter no máximo ${TAMANHO_MAXIMO.codigoProposta} caracteres.`;
 export const MSG_CUSTO = 'Informe o custo comercial planejado (zero ou mais).';
 export const MSG_VENDA = 'Informe o valor de venda (zero ou mais).';
 export const MSG_SEM_GERENTE = 'Informe ao menos um gerente.';
@@ -41,10 +43,10 @@ function valorMonetarioInvalido(valor: string): boolean {
   return !Number.isFinite(numero) || numero < 0;
 }
 
-/** Ordem dos campos na tela (Conta → Tipo → Código → Nome → Descrição → Gerentes → Custo e Venda). */
+/** Ordem dos campos na tela (Conta → Tipo → Código → Nome → Descrição → Proposta → Gerentes → Custo e Venda). */
 export function ordemDosCampos(tipo: TipoDeProjeto | undefined): CampoProjeto[] {
   const gerentes = (tipo?.gerentes ?? []).map((g) => `gerente:${g.tipoGerenteId}` as const);
-  return ['contaId', 'tipoDeProjetoId', 'codigoProjeto', 'nome', 'descricao', ...gerentes, 'gerentes', 'custoComercialPlanejado', 'valorVenda'];
+  return ['contaId', 'tipoDeProjetoId', 'codigoProjeto', 'nome', 'descricao', 'codigoProposta', 'arquivo', ...gerentes, 'gerentes', 'custoComercialPlanejado', 'valorVenda'];
 }
 
 export function validarProjeto(form: FormProjeto, tipo: TipoDeProjeto | undefined): ErrosProjeto {
@@ -62,6 +64,7 @@ export function validarProjeto(form: FormProjeto, tipo: TipoDeProjeto | undefine
   else if (nome.length > TAMANHO_MAXIMO.nome) erros.nome = MSG_NOME_LONGO;
 
   if (form.descricao.trim().length > TAMANHO_MAXIMO.descricao) erros.descricao = MSG_DESCRICAO_LONGA;
+  if (form.codigoProposta.trim().length > TAMANHO_MAXIMO.codigoProposta) erros.codigoProposta = MSG_CODIGO_PROPOSTA_LONGO;
 
   if (tipo) {
     for (const gerente of tipo.gerentes) {
@@ -93,6 +96,8 @@ const CAMPO_POR_PROPRIEDADE: Record<string, CampoFixo> = {
   codigoprojeto: 'codigoProjeto',
   nome: 'nome',
   descricao: 'descricao',
+  codigoproposta: 'codigoProposta',
+  arquivo: 'arquivo',
   gerentes: 'gerentes',
   custocomercialplanejado: 'custoComercialPlanejado',
   valorvenda: 'valorVenda',

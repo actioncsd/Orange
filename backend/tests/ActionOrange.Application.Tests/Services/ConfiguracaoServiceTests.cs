@@ -17,11 +17,12 @@ public class ConfiguracaoServiceTests
     private readonly Mock<ITipoDeProjetoRepository> _tipoDeProjetoRepositoryMock = new();
     private readonly Mock<ITipoGerenteRepository> _tipoGerenteRepositoryMock = new();
     private readonly Mock<IProjetoRepository> _projetoRepositoryMock = new();
+    private readonly Mock<IOrganizacaoRepository> _organizacaoRepositoryMock = new();
     private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
 
     private TipoDeProjetoService CriarServiceDeTipoDeProjeto() => new(
         _tipoDeProjetoRepositoryMock.Object, _tipoGerenteRepositoryMock.Object, _projetoRepositoryMock.Object,
-        _unitOfWorkMock.Object, new FakeTenantContext(OrganizacaoId, null, PerfilUsuario.Administrador));
+        _organizacaoRepositoryMock.Object, _unitOfWorkMock.Object, new FakeTenantContext(OrganizacaoId, null, PerfilUsuario.Administrador));
 
     private TipoGerenteService CriarServiceDeTipoGerente() => new(
         _tipoGerenteRepositoryMock.Object, _unitOfWorkMock.Object, new FakeTenantContext(OrganizacaoId, null, PerfilUsuario.Administrador));

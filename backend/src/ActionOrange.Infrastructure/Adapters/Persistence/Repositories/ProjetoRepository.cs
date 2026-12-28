@@ -49,6 +49,8 @@ public class ProjetoRepository(AppDbContext context) : IProjetoRepository
         return await query.OrderBy(x => x.Nome).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Projeto>> ListarDaOrganizacaoAsync(Guid organizacaoId, CancellationToken cancellationToken = default)
+        => await context.Projetos.Where(x => x.OrganizacaoId == organizacaoId).ToListAsync(cancellationToken);
     public async Task<bool> ExisteComCodigoAsync(string codigoProjeto, Guid? ignorarProjetoId = null, CancellationToken cancellationToken = default)
     {
         var codigo = codigoProjeto.Trim();

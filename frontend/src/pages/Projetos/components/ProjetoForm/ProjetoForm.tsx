@@ -2,7 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../../../shared/components/Button/Button';
-import type { CreateProjetoInput } from '../../../../shared/services/projetosService';
+import { projetosService } from '../../../../shared/services/projetosService';
+import type { AlteracaoDaProposta, CreateProjetoInput } from '../../../../shared/services/projetosService';
+import { baixarArquivo } from '../../../../shared/utils/baixarArquivo';
+import { mensagemDeErro } from '../../../../shared/utils/erroApi';
+import { PropostaAnexo } from '../PropostaAnexo/PropostaAnexo';
+import { validarArquivoDaProposta } from '../PropostaAnexo/propostaArquivo';
 import type { Conta } from '../../../../shared/types/Conta';
 import type { TipoDeProjeto } from '../../../../shared/types/Configuracao';
 import type { ProjetoDetalhe } from '../../../../shared/types/Projeto';
@@ -27,7 +32,10 @@ interface ProjetoFormProps {
   salvando?: boolean;
   /** Erros por campo devolvidos pelo servidor (ex.: código duplicado). */
   errosServidor?: ErrosProjeto;
-  onSubmit: (values: CreateProjetoInput) => void;
+  /** Percentual do envio do arquivo da proposta, enquanto ele acontece (0 a 100). */
+  progressoProposta?: number | null;
+  /** Recebe o projeto e a mudança no anexo da proposta, que só é enviada depois que o projeto é salvo. */
+  onSubmit: (values: CreateProjetoInput, proposta: AlteracaoDaProposta) => void;
   onCancelar: () => void;
 }
 
@@ -38,6 +46,7 @@ function estadoInicial(projeto?: ProjetoDetalhe): FormProjeto {
     codigoProjeto: projeto?.codigoProjeto ?? '',
     nome: projeto?.nome ?? '',
     descricao: projeto?.descricao ?? '',
+    codigoProposta: projeto?.codigoProposta ?? '',
     gerentes: Object.fromEntries((projeto?.gerentes ?? []).map((g) => [g.tipoGerenteId, g.parceiroId])),
     custoComercialPlanejado: projeto?.custoComercialPlanejado != null ? String(projeto.custoComercialPlanejado) : '',
     valorVenda: projeto?.valorVenda != null ? String(projeto.valorVenda) : '',
@@ -45,16 +54,20 @@ function estadoInicial(projeto?: ProjetoDetalhe): FormProjeto {
 }
 
 export function ProjetoForm({
-  contas, gerentes, tipos, projeto, salvando = false, errosServidor, onSubmit, onCancelar,
+  contas, gerentes, tipos, projeto, salvando = false, errosServidor, progressoProposta = null, onSubmit, onCancelar,
 }: ProjetoFormProps) {
   const id = useId();
   const ehEdicao = !!projeto;
   const elementos = useRef(new Map<CampoProjeto, HTMLElement>());
   const [form, setForm] = useState<FormProjeto>(() => estadoInicial(projeto));
   const [erros, setErros] = useState<ErrosProjeto>({});
-  /** Último código sugerido; enquanto o usuário não editar o campo, ele acompanha a sugestão do tipo. */
-  const [sugestao, setSugestao] = useState<string | null>(null);
-  const [avisoCodigo, setAvisoCodigo] = useState<string | null>(null);
+  /** Arquivo escolhido agora (anexa ou substitui ao salvar). */
+  const [novoArquivo, setNovoArquivo] = useState<File | null>(null);
+  /** O arquivo já salvo será removido ao salvar. */
+  const [removerArquivo, setRemoverArquivo] = useState(false);
+  const [baixandoArquivo, setBaixandoArquivo] = useState(false);
+  const arquivoSalvo = removerArquivo ? null : projeto?.arquivoProposta ?? null;
+  const arquivoExibido = novoArquivo ? { nome: novoArquivo.name, tamanho: novoArquivo.size } : arquivoSalvo;
 
   // Só os tipos ativos entram em novos projetos; o projeto em edição mantém o seu, mesmo inativo.
   const opcoesDeTipo = useMemo(
@@ -63,6 +76,7 @@ export function ProjetoForm({
   );
   const tipo = opcoesDeTipo.find((t) => t.id === form.tipoDeProjetoId);
   const semTipos = opcoesDeTipo.length === 0;
+  const sugestao = tipo?.proximoCodigo || null;
 
   const opcoesDeConta = useMemo(() => {
     if (!projeto || contas.some((c) => c.id === projeto.contaId)) return contas.map((c) => ({ id: c.id, nome: c.nome }));
@@ -88,20 +102,6 @@ export function ProjetoForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errosServidor]);
 
-  // Se a lista de tipos for recarregada (ex.: o código sugerido foi tomado por outro cadastro),
-  // troca a sugestão pela nova, desde que o usuário não tenha editado o código.
-  useEffect(() => {
-    if (ehEdicao || !tipo || sugestao === null || tipo.proximoCodigo === sugestao) return;
-
-    if (form.codigoProjeto === sugestao) {
-      setForm((atual) => ({ ...atual, codigoProjeto: tipo.proximoCodigo }));
-      setAvisoCodigo(`O código ${sugestao} já foi usado. Sugerimos ${tipo.proximoCodigo}.`);
-      setErros((atuais) => ({ ...atuais, codigoProjeto: undefined }));
-    }
-    setSugestao(tipo.proximoCodigo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo?.proximoCodigo]);
-
   const registrar = (campo: CampoProjeto) => (elemento: HTMLElement | null) => {
     if (elemento) elementos.current.set(campo, elemento);
     else elementos.current.delete(campo);
@@ -113,21 +113,47 @@ export function ProjetoForm({
   }
 
   function escolherTipo(tipoId: string) {
-    const novo = opcoesDeTipo.find((t) => t.id === tipoId);
     setErros((atuais) => ({ ...atuais, tipoDeProjetoId: undefined, gerentes: undefined }));
-    setAvisoCodigo(null);
+    setForm((atual) => ({ ...atual, tipoDeProjetoId: tipoId }));
+  }
 
-    // Na edição, o projeto já salvo mantém o código; no cadastro, o código acompanha a sugestão do tipo.
-    const usarSugestao = !ehEdicao && !!novo && (!form.codigoProjeto.trim() || form.codigoProjeto === sugestao);
+  /** A sugestão é opcional: o código só muda quando o usuário usa o botão. */
+  function usarSugestao() {
+    if (!sugestao) return;
+    alterar('codigoProjeto', sugestao);
+  }
 
-    setForm((atual) => ({
-      ...atual,
-      tipoDeProjetoId: tipoId,
-      codigoProjeto: usarSugestao && novo ? novo.proximoCodigo : atual.codigoProjeto,
-    }));
+  /** Arquivo inválido mostra o erro e não substitui o que já estava no bloco. */
+  function selecionarArquivo(arquivo: File) {
+    const erro = validarArquivoDaProposta(arquivo);
+    setErros((atuais) => ({ ...atuais, arquivo: erro ?? undefined }));
+    if (erro) return;
 
-    if (usarSugestao) setErros((atuais) => ({ ...atuais, codigoProjeto: undefined }));
-    if (!ehEdicao) setSugestao(novo?.proximoCodigo ?? null);
+    setNovoArquivo(arquivo);
+    setRemoverArquivo(false);
+  }
+
+  function removerArquivoDaProposta() {
+    setNovoArquivo(null);
+    setRemoverArquivo(!!projeto?.arquivoProposta);
+    setErros((atuais) => ({ ...atuais, arquivo: undefined }));
+  }
+
+  async function baixarArquivoDaProposta() {
+    if (novoArquivo) {
+      baixarArquivo(novoArquivo, novoArquivo.name);
+      return;
+    }
+    if (!projeto?.arquivoProposta) return;
+
+    setBaixandoArquivo(true);
+    try {
+      baixarArquivo(await projetosService.baixarProposta(projeto.id), projeto.arquivoProposta.nome);
+    } catch (falha) {
+      setErros((atuais) => ({ ...atuais, arquivo: mensagemDeErro(falha, 'Não foi possível baixar a proposta.') }));
+    } finally {
+      setBaixandoArquivo(false);
+    }
   }
 
   function escolherGerente(tipoGerenteId: string, parceiroId: string) {
@@ -154,13 +180,13 @@ export function ProjetoForm({
       nome: form.nome.trim(),
       descricao: form.descricao.trim(),
       tipoDeProjetoId: tipo.id,
-      codigoProposta: projeto?.codigoProposta ?? null,
+      codigoProposta: form.codigoProposta.trim() || null,
       custoComercialPlanejado: tipo.controlaCustoEVenda ? Number(form.custoComercialPlanejado) : null,
       valorVenda: tipo.controlaCustoEVenda ? Number(form.valorVenda) : null,
       gerentes: tipo.gerentes
         .filter((g) => form.gerentes[g.tipoGerenteId])
         .map((g) => ({ tipoGerenteId: g.tipoGerenteId, parceiroId: form.gerentes[g.tipoGerenteId] })),
-    });
+    }, novoArquivo ? { arquivo: novoArquivo } : removerArquivo ? { remover: true } : {});
   }
 
   const idDe = (campo: CampoProjeto) => `${id}-${campo.replace(':', '-')}`;
@@ -227,14 +253,21 @@ export function ProjetoForm({
         ))}
 
         {campo('codigoProjeto', 'Código do Projeto', (p) => (
-          <input
-            id={p.id} ref={p.ref} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']}
-            className={`form-control ${p.invalida ? 'is-invalid' : ''}`}
-            value={form.codigoProjeto}
-            maxLength={TAMANHO_MAXIMO.codigoProjeto}
-            onChange={(e) => { alterar('codigoProjeto', e.target.value); setAvisoCodigo(null); }}
-          />
-        ), avisoCodigo ?? (!ehEdicao && tipo ? 'Sugerido pelo tipo. Você pode editar.' : undefined))}
+          <div className="input-group">
+            <input
+              id={p.id} ref={p.ref} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']}
+              className={`form-control ${p.invalida ? 'is-invalid' : ''}`}
+              value={form.codigoProjeto}
+              maxLength={TAMANHO_MAXIMO.codigoProjeto}
+              onChange={(e) => alterar('codigoProjeto', e.target.value)}
+            />
+            {sugestao && (
+              <button type="button" className="btn btn-outline-secondary" onClick={usarSugestao}>
+                Usar sugestão ({sugestao})
+              </button>
+            )}
+          </div>
+        ), 'Você pode digitar outro código. Letras, números e hífen, até 20 caracteres.')}
 
         {campo('nome', 'Nome do Projeto', (p) => (
           <input
@@ -256,6 +289,38 @@ export function ProjetoForm({
           />
         ))}
       </div>
+
+      <fieldset className="border rounded p-3 mt-3">
+        <legend className="float-none w-auto fs-6 mb-0 px-1">Proposta</legend>
+        <div className="row g-3">
+          <div className="col-12 col-md-6">
+            {campo('codigoProposta', 'Código da proposta', (p) => (
+              <input
+                id={p.id} ref={p.ref} aria-invalid={p['aria-invalid']} aria-describedby={p['aria-describedby']}
+                className={`form-control ${p.invalida ? 'is-invalid' : ''}`}
+                value={form.codigoProposta}
+                maxLength={TAMANHO_MAXIMO.codigoProposta}
+                onChange={(e) => alterar('codigoProposta', e.target.value)}
+              />
+            ), 'Opcional. Até 30 caracteres.')}
+          </div>
+          <div className="col-12">
+            <PropostaAnexo
+              arquivo={arquivoExibido}
+              pendente={!!novoArquivo}
+              remocaoPendente={removerArquivo && !novoArquivo}
+              erro={erros.arquivo}
+              progresso={progressoProposta}
+              baixando={baixandoArquivo}
+              desabilitado={salvando}
+              refEscolher={registrar('arquivo')}
+              onSelecionar={selecionarArquivo}
+              onRemover={removerArquivoDaProposta}
+              onBaixar={baixarArquivoDaProposta}
+            />
+          </div>
+        </div>
+      </fieldset>
 
       {tipo && (
         <fieldset className="mt-3">
