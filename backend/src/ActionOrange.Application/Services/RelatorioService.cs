@@ -11,6 +11,7 @@ namespace ActionOrange.Application.Services;
 public class RelatorioService(
     IDashboardRepository dashboardRepository,
     IProjetoRepository projetoRepository,
+    ITipoDeProjetoRepository tipoDeProjetoRepository,
     IParceiroRepository parceiroRepository,
     ITenantContext tenantContext) : IRelatorioService
 {
@@ -20,6 +21,10 @@ public class RelatorioService(
             ?? throw new DomainException("Projeto não encontrado.");
 
         tenantContext.GarantirAcessoAOrganizacao(projeto.OrganizacaoId);
+
+        var tipo = await tipoDeProjetoRepository.GetByIdAsync(projeto.TipoDeProjetoId, cancellationToken);
+        // Custo, venda, impostos e margem só fazem sentido em projetos de tipos que controlam esses valores (US-04C).
+        var controla = tipo?.ControlaCustoEVenda == true;
 
         var filtro = new FiltroDashboard(tenantContext.OrganizacaoId, query.ParceiroId, query.DataInicio, query.DataFim, query.ProjetoId);
         var fatos = await dashboardRepository.ObterFatosAsync(filtro, cancellationToken);
@@ -37,7 +42,12 @@ public class RelatorioService(
 
         return new RelatorioProjetoDto(
             projeto.CodigoProjeto, projeto.Nome, detalhamento, totaisPorConsultor,
-            fatos.Sum(f => f.HorasAlocadas), fatos.Sum(f => f.CustoApontamento));
+            fatos.Sum(f => f.HorasAlocadas), fatos.Sum(f => f.CustoApontamento),
+            controla,
+            controla ? projeto.CustoComercialPlanejado : null,
+            controla ? projeto.ValorVenda : null,
+            controla ? projeto.Impostos : null,
+            controla ? projeto.MargemPlanejada : null);
     }
 
     public async Task<RelatorioParceiroDto> ObterRelatorioParceiroAsync(ObterRelatorioParceiroQuery query, CancellationToken cancellationToken = default)

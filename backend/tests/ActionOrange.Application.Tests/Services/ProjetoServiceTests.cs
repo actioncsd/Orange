@@ -384,5 +384,24 @@ public class ProjetoServiceTests
         await Assert.ThrowsAsync<CampoInvalidoException>(() =>
             CriarService().UpdateAsync(projeto.Id, Atualizacao(tipo, tipoTecnico, inativo.Id)));
     }
+
+    [Fact]
+    public async Task UpdateAsync_TrocandoParaTipoSemControleDeCustoEVenda_ShouldOcultarNoDtoEPreservarValoresGravados()
+    {
+        var tipoGerenteId = Guid.NewGuid();
+        var tipoControla = ConfigurarTipo(true, (tipoGerenteId, true));
+        var tipoSemControle = ConfigurarTipo(false, (tipoGerenteId, true));
+        var atual = NovoGerente();
+        var (projeto, _) = ConfigurarProjetoComGerente(tipoControla, tipoGerenteId, atual);
+
+        var dto = await CriarService().UpdateAsync(projeto.Id,
+            new AtualizarProjetoCommand("AMS-1", "Projeto", "", tipoSemControle.Id, null, null, null, [new GerenteDoProjetoInput(tipoGerenteId, atual.Id)]));
+
+        Assert.False(dto.ControlaCustoEVenda);
+        Assert.Null(dto.CustoComercialPlanejado);
+        Assert.Null(dto.MargemPlanejada);
+        Assert.Equal(1000m, projeto.CustoComercialPlanejado);
+        Assert.Equal(2000m, projeto.ValorVenda);
+    }
 }
 

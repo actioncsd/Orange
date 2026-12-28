@@ -14,6 +14,8 @@ public class OrganizacaoService(
     IOrganizacaoRepository repository,
     IUsuarioRepository usuarioRepository,
     IParceiroRepository parceiroRepository,
+    IProjetoRepository projetoRepository,
+    ITipoDeProjetoRepository tipoDeProjetoRepository,
     IUnitOfWork unitOfWork,
     ITenantContext tenantContext,
     IMapper mapper) : IOrganizacaoService
@@ -49,12 +51,38 @@ public class OrganizacaoService(
             comando.Nome, comando.RazaoSocial, comando.Endereco, comando.Bairro,
             comando.Cidade, comando.Cep, comando.Uf, comando.Email, comando.Telefone);
 
+        var percentualAnterior = organizacao.PercentualImposto;
+
         organizacao.Update(dados, comando.PercentualImposto);
 
         await repository.UpdateAsync(organizacao, cancellationToken);
+        await RecalcularImpostosDosProjetosAsync(organizacao, percentualAnterior, cancellationToken);
         await unitOfWork.SalvarAsync(cancellationToken);
 
         return mapper.Map<OrganizacaoDto>(organizacao);
+    }
+
+    /// <summary>Impostos e margem usam o % imposto vigente: projetos de tipos que controlam custo e venda são recalculados quando ele muda.</summary>
+    private async Task RecalcularImpostosDosProjetosAsync(Organizacao organizacao, decimal percentualAnterior, CancellationToken cancellationToken)
+    {
+        if (organizacao.PercentualImposto == percentualAnterior)
+            return;
+
+        var tiposQueControlam = (await tipoDeProjetoRepository.ListarAsync(null, cancellationToken))
+            .Where(t => t.ControlaCustoEVenda)
+            .Select(t => t.Id)
+            .ToHashSet();
+
+        if (tiposQueControlam.Count == 0)
+            return;
+
+        var projetos = await projetoRepository.ListarDaOrganizacaoAsync(organizacao.Id, cancellationToken);
+
+        foreach (var projeto in projetos.Where(p => tiposQueControlam.Contains(p.TipoDeProjetoId)))
+        {
+            projeto.RecalcularImpostosEMargem(organizacao.PercentualImposto);
+            await projetoRepository.UpdateAsync(projeto, cancellationToken);
+        }
     }
 
     public async Task<OrganizacaoDto> GetAtualAsync(CancellationToken cancellationToken = default)
